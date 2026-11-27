@@ -48,3 +48,27 @@ def complete_job(job, technician, cpe_serial="", router_serial="", signal_dbm=No
         job.ticket.save(update_fields=["status", "updated_at"])
     audit("job.completed", f"job:{job.pk}", {"customer": customer.account_number, "signal": signal_dbm}, actor=technician)
     return job
+
+
+def auto_assign(job):
+    """Give an unassigned job to the active technician with the fewest open jobs, and tell them by SMS."""
+    from django.db.models import Count, Q
+
+    from apps.accounts.models import User
+    from apps.notifications.services import _sms_backend
+
+    if job.technician_id:
+        return job.technician
+    tech = (User.objects.filter(role="technician", is_active=True)
+            .annotate(open_jobs=Count("jobs", filter=~Q(jobs__status__in=["done", "cancelled"])))
+            .order_by("open_jobs", "last_login").first())
+    if not tech:
+        return None
+    job.technician, job.status = tech, InstallationJob.Status.ASSIGNED
+    job.save(update_fields=["technician", "status"])
+    if tech.phone:
+        when = timezone.localtime(job.scheduled_for).strftime("%a %d %b %H:%M") if job.scheduled_for else "soon"
+        _sms_backend().send(tech.phone, f"Zynet: new {job.get_kind_display().lower()} job #{job.pk} for {job.customer.full_name}, {when}. "
+                                        "Open the technician app for details.")
+    audit("job.auto_assigned", f"job:{job.pk}", {"technician": tech.username})
+    return tech

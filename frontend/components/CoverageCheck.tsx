@@ -11,6 +11,13 @@ export default function CoverageCheck({ onResult }: { onResult?: (c: Coverage, l
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Coverage | null>(null);
   const [err, setErr] = useState("");
+  const [req, setReq] = useState({ name: "", phone: "", area: "", wants: "home" });
+  const [reqMsg, setReqMsg] = useState("");
+  async function bringHere(e: React.FormEvent) {
+    e.preventDefault(); setReqMsg("");
+    try { const r = await api("coverage/request/", { body: { ...req, lat, lng } }); setReqMsg(r.message); }
+    catch (e: any) { setReqMsg(e.message); }
+  }
 
   async function check(la = lat, ln = lng) {
     setBusy(true); setErr("");
@@ -49,6 +56,20 @@ export default function CoverageCheck({ onResult }: { onResult?: (c: Coverage, l
           <p style={{ margin: 0 }}>{res.message}</p>
           {res.covered && !onResult && <p style={{ margin: "0.75rem 0 0" }}><Link className="btn small" href={`/join?lat=${lat}&lng=${lng}`}>Book my installation</Link></p>}
         </div>
+      )}
+      {res && !res.covered && (
+        reqMsg ? <div className="alert ok" aria-live="polite">{reqMsg}</div> : (
+          <form className="panel stack" onSubmit={bringHere}>
+            <strong>Bring Zynet here</strong>
+            <small>Tell us you're interested. We build where the most people are waiting, and we'll text you when we arrive.</small>
+            <label className="field"><span>Your name</span><input required value={req.name} onChange={(e) => setReq({ ...req, name: e.target.value })} /></label>
+            <label className="field"><span>Phone</span><input required inputMode="tel" value={req.phone} onChange={(e) => setReq({ ...req, phone: e.target.value })} /></label>
+            <label className="field"><span>Area or estate name</span><input value={req.area} onChange={(e) => setReq({ ...req, area: e.target.value })} placeholder="e.g. Isinya, Milimani estate" /></label>
+            <label className="field"><span>I'd like</span><select value={req.wants} onChange={(e) => setReq({ ...req, wants: e.target.value })}>
+              <option value="home">Home internet</option><option value="business">Business internet</option><option value="hotspot">A Wi-Fi hotspot nearby</option></select></label>
+            <button className="btn accent">Count me in</button>
+          </form>
+        )
       )}
     </div>
   );

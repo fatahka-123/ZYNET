@@ -109,6 +109,17 @@ def login(request):
     user = authenticate(request, username=phone or raw, password=request.data.get("password", ""))
     if not user:
         audit("auth.failed", phone or "invalid", ip=client_ip(request))
+        from django.core.cache import cache as _c
+
+        ip = client_ip(request) or "unknown"
+        n = _c.get_or_set(f"failed-login:{ip}", 0, 600)
+        _c.set(f"failed-login:{ip}", n + 1, 600)
+        if n + 1 == 10:
+            from apps.staff.alerts import raise_alert
+
+            raise_alert("brute_force", f"10 failed sign-ins from {ip} in 10 minutes", "critical",
+                        "Someone may be guessing passwords. Sign-in is rate-limited; consider blocking this address.",
+                        "/admin/audit", f"brute:{ip}")
         return Response({"detail": "Wrong phone number or password"}, status=400)
     audit("auth.login", user.username, actor=user, ip=client_ip(request))
     token, _ = Token.objects.get_or_create(user=user)
@@ -165,8 +176,12 @@ def plans(request):
         qs = qs.filter(is_hotspot=True)
     elif request.query_params.get("hotspot") in ("0", "false"):
         qs = qs.filter(is_hotspot=False)
+    from apps.hotspot.services import hotspot_price, in_happy_hour
+
+    happy = in_happy_hour()
     return Response([
-        {"code": p.code, "name": p.name, "download_mbps": p.download_mbps, "upload_mbps": p.upload_mbps,
+        {"price_now": hotspot_price(p) if p.is_hotspot else p.price, "happy_hour": bool(happy and p.is_hotspot),
+         "code": p.code, "name": p.name, "download_mbps": p.download_mbps, "upload_mbps": p.upload_mbps,
          "duration": p.duration, "duration_count": p.duration_count, "hours": p.hours, "price": p.price,
          "is_hotspot": p.is_hotspot, "is_business": p.is_business, "data_cap_mb": p.data_cap_mb}
         for p in qs

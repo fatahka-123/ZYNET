@@ -48,6 +48,10 @@ def redeem_voucher(code, mac_address="", now=None):
     mac = (mac_address or "").strip().upper().replace("-", ":")
     if voucher.mac_address and mac and mac != voucher.mac_address:
         audit("voucher.share_blocked", f"voucher:{voucher.pk}", {"mac": mac})
+        from apps.staff.alerts import raise_alert
+
+        raise_alert("voucher_sharing", "Wi-Fi code sharing attempts", "info",
+                    f"Code ...{voucher.code_hint} was tried on a second device and blocked.", "/admin/audit", "voucher_sharing")
         raise ValueError("This code is already in use on another device. Each code works on one device only.")
     if voucher.status == Voucher.Status.UNUSED:
         voucher.status = Voucher.Status.ACTIVE
@@ -229,3 +233,73 @@ def redeem_free_hours(customer, code, now=None):
     record_redemption(coupon, Decimal(0), customer=customer)
     notify(customer, "free_time", f"{int(coupon.value)} free hours added. Now active until {timezone.localtime(sub.expires_at):%a %d %b %H:%M}.")
     return sub
+
+
+# ---------------- Happy hour, loyalty, suggestions ----------------
+
+def in_happy_hour(now=None):
+    from apps.staff.config import cfg
+
+    c = cfg()
+    if not c.happy_hour_discount:
+        return False
+    h = timezone.localtime(now or timezone.now()).hour
+    start, end = c.happy_hour_start, c.happy_hour_end
+    return (start <= h < end) if start < end else (h >= start or h < end)
+
+
+def hotspot_price(plan, now=None):
+    """Price right now, after any happy-hour discount (rounded to whole shillings, at least KSh 1)."""
+    from decimal import ROUND_HALF_UP
+
+    from apps.staff.config import cfg
+
+    if not plan.is_hotspot or not in_happy_hour(now):
+        return plan.price
+    off = Decimal(100 - cfg().happy_hour_discount) / Decimal(100)
+    return max(Decimal(1), (plan.price * off).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def maybe_loyalty_reward(phone):
+    """Every Nth paid hotspot package for a phone number earns a free one (the cheapest package)."""
+    from apps.notifications.services import _sms_backend
+    from apps.plans.models import Plan
+    from apps.staff.config import cfg
+
+    every = cfg().loyalty_every
+    if not every or not phone:
+        return None
+    paid = Voucher.objects.filter(buyer_phone=phone, sold_via__in=["mpesa", "gift"]).count()
+    if paid == 0 or paid % every:
+        return None
+    plan = Plan.objects.filter(is_hotspot=True, is_active=True).order_by("price").first()
+    if not plan:
+        return None
+    _, code = create_voucher(plan, buyer_phone=phone, sold_via="loyalty")
+    _sms_backend().send(phone, f"Asante! That's your {paid}th Zynet Wi-Fi package, so here's a free {plan.name}: code {code}. "
+                               "Enter it on the Zynet Wi-Fi page.")
+    audit("voucher.loyalty", phone[-4:], {"after": paid})
+    return code
+
+
+def suggest_package(phone):
+    """Suggest the package this number usually buys, or the next size up if they keep running out early."""
+    from collections import Counter
+
+    from apps.customers.models import normalize_phone
+    from apps.plans.models import Plan
+
+    phone = normalize_phone(phone)
+    if not phone:
+        return None
+    recent = list(Voucher.objects.filter(buyer_phone=phone, sold_via__in=["mpesa", "gift"]).select_related("plan").order_by("-created_at")[:6])
+    if not recent:
+        return None
+    usual = Counter(v.plan_id for v in recent).most_common(1)[0][0]
+    plan = next(v.plan for v in recent if v.plan_id == usual)
+    ran_out = sum(1 for v in recent if v.plan_id == usual and v.status == Voucher.Status.USED_UP)
+    if ran_out >= 2:
+        bigger = Plan.objects.filter(is_hotspot=True, is_active=True, price__gt=plan.price).order_by("price").first()
+        if bigger:
+            return {"plan": bigger.code, "reason": f"You often finish {plan.name} early. {bigger.name} gives you more."}
+    return {"plan": plan.code, "reason": "Your usual package"}

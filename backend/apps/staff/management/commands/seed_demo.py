@@ -76,6 +76,54 @@ class Command(BaseCommand):
         Coupon.objects.get_or_create(code="KARIBU20", defaults={"kind": "percent", "value": 20, "description": "20% off your first month",
                                                                 "first_payment_only": True})
         Coupon.objects.get_or_create(code="STORM1DAY", defaults={"kind": "free_hours", "value": 24, "description": "A free day on us"})
+        # Live network picture: 6 hours of traffic per site, people online now, a few alerts and demand.
+        import math
+        import random
+
+        from apps.network.models import CoverageRequest, LiveSession, SiteMetric
+        from apps.staff.alerts import raise_alert
+
+        rnd = random.Random(7)
+        now = timezone.now()
+        if not SiteMetric.objects.exists():
+            for site, base in ((core, 95), (tower, 150)):
+                for i in range(360):
+                    at = now - timedelta(minutes=360 - i)
+                    wave = 0.55 + 0.45 * math.sin((at.hour + at.minute / 60 - 15) / 24 * 2 * math.pi)
+                    SiteMetric.objects.create(site=site, at=at, load_mbps=round(base * wave + rnd.uniform(-8, 8), 1),
+                                              latency_ms=round(38 + rnd.uniform(-6, 14), 1), loss_pct=round(rnd.uniform(0, 0.8), 2))
+        names = ["Amina Wanjiru", "Peter Kamau", "Faith Njeri", "John Otieno", "Mary Akinyi", "David Kiprop", "Grace Muthoni", "Samuel Ouma"]
+        home_plans = list(Plan.objects.filter(is_hotspot=False, duration="month"))
+        for i, nm in enumerate(names):
+            ph = f"2547120001{i + 10:02d}"
+            u = user(ph, "customer", phone=ph)
+            cust, created = Customer.objects.get_or_create(user=u, defaults=dict(full_name=nm, phone=ph, site=tower if i % 2 else core,
+                                                                                installation_address="Kitengela"))
+            if created:
+                plan = home_plans[i % len(home_plans)]
+                cust.adjust_wallet(plan.price, "payment", "demo")
+                sub = purchase_period(cust, plan, now=now - timedelta(days=rnd.randint(1, 25)))
+                if i < 7:
+                    LiveSession.objects.update_or_create(username=sub.pppoe_username, defaults=dict(
+                        customer=cust, site=cust.site, kind="pppoe", ip_address=f"100.64.0.{20 + i}", started_at=now - timedelta(hours=rnd.randint(1, 30)),
+                        updated_at=now, bytes_down=rnd.randint(2, 40) * 10**9, bytes_up=rnd.randint(1, 5) * 10**9,
+                        rate_down_kbps=int(plan.download_mbps * 1000 * rnd.uniform(0.05, 0.95)), rate_up_kbps=int(plan.upload_mbps * 1000 * rnd.uniform(0.05, 0.6)),
+                        plan_down_mbps=plan.download_mbps))
+        for i in range(4):
+            LiveSession.objects.update_or_create(username=f"HS{i}DEMO{i}X", defaults=dict(
+                kind="hotspot", site=core, ip_address=f"10.30.0.{40 + i}", started_at=now - timedelta(minutes=rnd.randint(5, 90)), updated_at=now,
+                bytes_down=rnd.randint(50, 600) * 10**6, bytes_up=rnd.randint(5, 60) * 10**6, rate_down_kbps=rnd.randint(300, 4500),
+                rate_up_kbps=rnd.randint(50, 900), plan_down_mbps=5))
+        raise_alert("site_busy", "Kitengela East Tower is 86% busy", "warning",
+                    "Customers may notice slower speeds at peak. Consider more capacity for this site.", "/admin/noc", "demo-busy")
+        raise_alert("payment_unmatched", "Payments need matching", "warning",
+                    "KSh 1,500 from J WANJIKU (ref 'internet') couldn't be matched to a customer.", "/admin/payments?status=unmatched", "payment_unmatched")
+        if not CoverageRequest.objects.exists():
+            for i in range(14):
+                CoverageRequest.objects.create(name=f"Resident {i + 1}", phone=f"2547220000{i:02d}", area="Isinya" if i < 9 else "Kajiado town",
+                                               latitude=-1.6700 + rnd.uniform(-0.004, 0.004) if i < 9 else -1.8500,
+                                               longitude=36.8380 + rnd.uniform(-0.004, 0.004) if i < 9 else 36.7800,
+                                               wants="home" if i % 3 else "hotspot")
         self.stdout.write(self.style.SUCCESS(
             f"Demo ready. Password for every demo login: {DEMO_PASSWORD}\n"
             "  Customer app: phone 0712000001 | Staff: owner / support / tech | Agent: agent"))

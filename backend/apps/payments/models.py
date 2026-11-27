@@ -32,6 +32,7 @@ class PaymentRequest(models.Model):
     provider = models.CharField(max_length=20, default="mpesa_stk")
     checkout_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
     mac_address = models.CharField(max_length=17, blank=True)
+    recipient_phone = models.CharField(max_length=15, blank=True)  # gift Wi-Fi: code goes to this number
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
     result = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

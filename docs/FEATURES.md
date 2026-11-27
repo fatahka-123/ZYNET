@@ -106,3 +106,24 @@ Every idea from the original plan, the innovation list and later requests, and w
 
 No system can honestly be called "uncrackable". This is defence in depth: many independent layers, so one
 mistake doesn't expose everything, plus logs to detect and recover fast.
+
+## Admin control centre (latest release)
+
+- **Live network** (`/admin/noc`): every site with a 6-hour traffic chart, load against capacity, internet-link latency and loss, power and battery. A "Who's online" table shows every home and hotspot user's live download and upload speed against their plan, IP, data used and session start. It refreshes every 15 seconds.
+- **Alerts** (`/admin/alerts`), raised automatically for:
+  - site offline (critical), low battery, a site 90% busy, a poor internet link
+  - unmatched payments, M-Pesa paid without a callback
+  - password guessing, Wi-Fi code sharing
+  - Network Doctor faults, pause requests, coverage demand hotspots
+  Each alert can be acknowledged ("I'm on it") or resolved. Critical alerts go to admins by SMS and email (configurable in Settings). Sidebar badges show counts.
+- **People management:**
+  - Register home customers from the admin (they get an SMS and set their own password).
+  - Delete customer accounts. An account with payment history is closed and anonymised; otherwise it is deleted.
+  - Add or remove technicians, support, finance and admins, and change their roles. Removed technicians' jobs return to the queue.
+  - Remove agents (shows the float to refund).
+- **Coverage demand** (`/admin/demand`): "Bring Zynet here" requests from people outside coverage, grouped into roughly 1 km areas, to show where to build next.
+- **Hotspot innovations:**
+  - Happy-hour prices (set the discount and hours in Settings).
+  - Send Wi-Fi as a gift to another number.
+  - "Your usual" package suggestion.
+  - A free package after every N purchases (loyalty).

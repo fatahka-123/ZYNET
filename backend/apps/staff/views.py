@@ -65,6 +65,8 @@ def dashboard(request):
         "open_tickets": Ticket.objects.exclude(status="resolved").count(),
         "pause_requests": __import__("apps.billing.models", fromlist=["PauseRequest"]).PauseRequest.objects.filter(status="pending").count(),
         "open_incidents": Incident.objects.exclude(status="resolved").count(),
+        "alerts": {"open": __import__("apps.staff.models", fromlist=["Alert"]).Alert.objects.filter(status="open").count(),
+                   "critical": __import__("apps.staff.models", fromlist=["Alert"]).Alert.objects.filter(status="open", severity="critical").count()},
         "sites": {"online": Site.objects.filter(is_online=True).count(), "offline": Site.objects.filter(is_online=False).count()},
         "jobs_today": InstallationJob.objects.filter(scheduled_for__date=today).count(),
         "active_vouchers": Voucher.objects.filter(status="active").count(),
@@ -109,7 +111,7 @@ class CustomerViewSet(viewsets.ViewSet):
     def list(self, request):
         q = request.query_params.get("q", "").strip()
         status = request.query_params.get("status")
-        qs = Customer.objects.select_related("subscription__plan", "site").order_by("-created_at")
+        qs = Customer.objects.select_related("subscription__plan", "site", "user").order_by("-created_at")
         if q:
             qs = qs.filter(Q(account_number__icontains=q) | Q(full_name__icontains=q) | Q(phone__icontains=q))
         if status:
@@ -121,7 +123,7 @@ class CustomerViewSet(viewsets.ViewSet):
             "id": c.pk, "account_number": c.account_number, "name": c.full_name, "phone": c.phone,
             "wallet": c.wallet_balance, "site": c.site and c.site.name,
             "plan": getattr(getattr(c, "subscription", None), "plan", None) and c.subscription.plan.name,
-            "status": getattr(getattr(c, "subscription", None), "status", "none"),
+            "status": "closed" if c.deletion_requested_at and not c.user.is_active else getattr(getattr(c, "subscription", None), "status", "none"),
             "expires_at": getattr(getattr(c, "subscription", None), "expires_at", None),
         } for c in rows]})
 
@@ -257,7 +259,10 @@ def ticket_update(request, ticket_id):
                                              address=t.customer.installation_address, notes=t.description[:500])
         t.status = "field_visit"
         t.save(update_fields=["status"])
-        return Response({"status": t.status, "job_id": job.pk})
+        from apps.operations.services import auto_assign
+
+        tech = auto_assign(job)
+        return Response({"status": t.status, "job_id": job.pk, "technician": tech and tech.username})
     audit("staff.ticket_update", f"ticket:{t.pk}", {"status": t.status}, actor=request.user)
     return Response({"status": t.status})
 
@@ -383,7 +388,10 @@ def jobs(request):
             site=Site.objects.filter(pk=request.data.get("site")).first() or c.site,
             scheduled_for=request.data.get("scheduled_for") or None, address=c.installation_address,
             latitude=c.latitude, longitude=c.longitude, notes=str(request.data.get("notes", ""))[:2000])
-        return Response({"id": job.pk}, status=201)
+        from apps.operations.services import auto_assign
+
+        auto_assign(job)
+        return Response({"id": job.pk, "technician": job.technician and job.technician.username}, status=201)
     qs = InstallationJob.objects.select_related("customer", "technician", "plan")
     if request.query_params.get("status"):
         qs = qs.filter(status=request.query_params["status"])
@@ -563,3 +571,238 @@ def staff_me(request):
             u.email = str(request.data["email"]).strip()[:254]
         u.save()
     return Response({"username": u.username, "name": u.get_full_name(), "role": u.role, "email": u.email, "phone": u.phone})
+
+
+# ---------- Alerts ----------
+
+@api_view(["GET"])
+@permission_classes([Staff])
+def alerts(request):
+    from apps.staff.models import Alert
+
+    status = request.query_params.get("status", "active")
+    qs = Alert.objects.all()
+    if status == "active":
+        qs = qs.exclude(status="resolved")
+    elif status != "all":
+        qs = qs.filter(status=status)
+    rows = list(qs[:200])
+    return Response({
+        "counts": {"critical": Alert.objects.filter(status="open", severity="critical").count(),
+                   "open": Alert.objects.filter(status="open").count()},
+        "alerts": [{"id": a.pk, "kind": a.kind, "severity": a.severity, "title": a.title, "detail": a.detail, "link": a.link,
+                    "status": a.status, "count": a.count, "created_at": a.created_at, "last_seen_at": a.last_seen_at,
+                    "acknowledged_by": a.acknowledged_by and a.acknowledged_by.username} for a in rows],
+    })
+
+
+@api_view(["POST"])
+@permission_classes([HasRole.of("admin", "support", "finance", "technician")])
+def alert_action(request, alert_id):
+    from apps.staff.models import Alert
+
+    a = Alert.objects.filter(pk=alert_id).first()
+    if not a:
+        return Response(status=404)
+    action = request.data.get("action")
+    if action == "acknowledge":
+        a.status, a.acknowledged_by = "acknowledged", request.user
+    elif action == "resolve":
+        a.status, a.resolved_at = "resolved", timezone.now()
+    else:
+        return Response({"detail": "action must be acknowledge or resolve"}, status=400)
+    a.save()
+    audit(f"alert.{action}", a.title, actor=request.user)
+    return Response({"status": a.status})
+
+
+# ---------- Live network ----------
+
+@api_view(["GET"])
+@permission_classes([Staff])
+def noc(request):
+    from apps.network.services import noc_snapshot
+
+    return Response(noc_snapshot(int(request.query_params.get("hours", 6))))
+
+
+# ---------- People: customers ----------
+
+@api_view(["POST"])
+@permission_classes([HasRole.of("admin", "support")])
+def customer_register(request):
+    """Staff register a home customer. They get an SMS with their account number and set their own password by SMS code."""
+    from apps.billing.services import get_or_create_subscription
+    from apps.customers.models import normalize_phone
+    from apps.notifications.services import _sms_backend
+
+    phone = normalize_phone(request.data.get("phone", ""))
+    name = str(request.data.get("full_name", "")).strip()[:120]
+    if not phone or not name:
+        return Response({"detail": "Full name and a valid phone number are required"}, status=400)
+    if User.objects.filter(phone=phone).exists() or Customer.objects.filter(phone=phone).exists():
+        return Response({"detail": "That phone number is already registered"}, status=400)
+    user = User.objects.create_user(username=phone, phone=phone, email=str(request.data.get("email", ""))[:254])
+    user.set_unusable_password()
+    user.save()
+    c = Customer.objects.create(
+        user=user, full_name=name, phone=phone, email=user.email,
+        installation_address=str(request.data.get("address", ""))[:255],
+        site=Site.objects.filter(pk=request.data.get("site") or None).first())
+    plan = Plan.objects.filter(code=request.data.get("plan", ""), is_hotspot=False).first()
+    if plan:
+        c.preferred_plan = plan
+        c.save(update_fields=["preferred_plan"])
+        get_or_create_subscription(c, plan)
+    _sms_backend().send(phone, f"Karibu Zynet, {name.split()[0]}! Your account number is {c.account_number}. "
+                               "Open zynet.co.ke, choose Sign in, then SMS code to set your password.")
+    audit("staff.customer_registered", c.account_number, actor=request.user)
+    return Response({"id": c.pk, "account_number": c.account_number}, status=201)
+
+
+@api_view(["DELETE"])
+@permission_classes([Admin])
+def customer_delete(request, customer_id):
+    """
+    Admins remove a customer. With no payment history the record is deleted completely. With payments,
+    the account is closed instead: sign-in disabled, internet cut, personal details removed, but money
+    records kept (required for accounting and KRA).
+    """
+    from rest_framework.authtoken.models import Token
+
+    c = Customer.objects.filter(pk=customer_id).select_related("user").first()
+    if not c:
+        return Response(status=404)
+    acct = c.account_number
+    sub = Subscription.objects.filter(customer=c).first()
+    if sub:
+        radius().disable_user(sub.pppoe_username)
+    if not c.payments.exists() and not c.wallet_entries.exists():
+        c.user.delete()  # removes the customer, subscription, tickets
+        audit("staff.customer_deleted", acct, {"mode": "deleted"}, actor=request.user)
+        return Response({"mode": "deleted"})
+    if sub:
+        sub.status = "suspended"
+        sub.save(update_fields=["status", "updated_at"])
+    Token.objects.filter(user=c.user).delete()
+    u = c.user
+    u.is_active, u.email, u.phone = False, "", None
+    u.username = f"closed-{acct.lower()}"
+    u.set_unusable_password()
+    u.save()
+    c.full_name, c.email, c.installation_address = "Closed account", "", ""
+    c.phone = f"closed-{c.pk}"
+    c.latitude = c.longitude = None
+    c.deletion_requested_at = timezone.now()
+    c.save()
+    audit("staff.customer_deleted", acct, {"mode": "closed"}, actor=request.user)
+    return Response({"mode": "closed"})
+
+
+# ---------- People: team (technicians, support, finance, admins) ----------
+
+TEAM_ROLES = ("technician", "support", "finance", "admin")
+
+
+@api_view(["GET", "POST"])
+@permission_classes([Admin])
+def team(request):
+    from apps.customers.models import normalize_phone
+    from apps.notifications.services import _sms_backend
+
+    if request.method == "GET":
+        from apps.operations.models import InstallationJob
+
+        rows = User.objects.filter(role__in=TEAM_ROLES + ("owner",)).order_by("-is_active", "role", "username")
+        return Response([{"username": u.username, "name": u.get_full_name(), "role": u.role, "phone": u.phone, "email": u.email,
+                          "active": u.is_active, "last_login": u.last_login,
+                          "open_jobs": InstallationJob.objects.filter(technician=u).exclude(status__in=["done", "cancelled"]).count()}
+                         for u in rows])
+    role = request.data.get("role")
+    username = str(request.data.get("username", "")).strip().lower()[:40]
+    phone = normalize_phone(request.data.get("phone", ""))
+    if role not in TEAM_ROLES or not username or not phone:
+        return Response({"detail": "Username, a valid phone and a role (technician, support, finance, admin) are required"}, status=400)
+    if User.objects.filter(username=username).exists() or User.objects.filter(phone=phone).exists():
+        return Response({"detail": "That username or phone is already in use"}, status=400)
+    parts = str(request.data.get("name", "")).strip().split(" ", 1)
+    u = User.objects.create_user(username=username, phone=phone, email=str(request.data.get("email", ""))[:254], role=role,
+                                 first_name=parts[0][:150], last_name=(parts[1] if len(parts) > 1 else "")[:150])
+    u.set_unusable_password()
+    u.save()
+    _sms_backend().send(phone, f"You've been added to the Zynet team as {role}. Username: {username}. "
+                               "Open zynet.co.ke, Sign in, then SMS code to set your password.")
+    audit("staff.team_added", username, {"role": role}, actor=request.user)
+    return Response({"username": username}, status=201)
+
+
+@api_view(["DELETE", "PATCH"])
+@permission_classes([Admin])
+def team_member(request, username):
+    from rest_framework.authtoken.models import Token
+
+    u = User.objects.filter(username=username, role__in=TEAM_ROLES).first()
+    if not u:
+        return Response({"detail": "Not found (the owner account can't be removed here)"}, status=404)
+    if u == request.user:
+        return Response({"detail": "You can't remove your own account"}, status=400)
+    if request.method == "PATCH":
+        if request.data.get("role") in TEAM_ROLES:
+            u.role = request.data["role"]
+        if "active" in request.data:
+            u.is_active = bool(request.data["active"])
+        u.save()
+        audit("staff.team_changed", username, {"role": u.role, "active": u.is_active}, actor=request.user)
+        return Response({"role": u.role, "active": u.is_active})
+    from apps.operations.models import InstallationJob
+
+    InstallationJob.objects.filter(technician=u).exclude(status__in=["done", "cancelled"]).update(technician=None, status="new")
+    Token.objects.filter(user=u).delete()
+    u.is_active = False  # kept (inactive) so the audit trail still shows who did what
+    u.set_unusable_password()
+    u.save()
+    audit("staff.team_removed", username, actor=request.user)
+    return Response({"removed": username, "jobs_unassigned": True})
+
+
+@api_view(["DELETE"])
+@permission_classes([Admin])
+def agent_delete(request, agent_id):
+    from rest_framework.authtoken.models import Token
+
+    a = Agent.objects.filter(pk=agent_id).select_related("user").first()
+    if not a:
+        return Response(status=404)
+    a.is_active = False
+    a.save(update_fields=["is_active"])
+    Token.objects.filter(user=a.user).delete()
+    a.user.is_active = False
+    a.user.save(update_fields=["is_active"])
+    audit("staff.agent_removed", a.business_name, {"float_left": str(a.float_balance)}, actor=request.user)
+    return Response({"removed": a.business_name, "float_to_refund": a.float_balance})
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([Staff])
+def coverage_demand(request):
+    """'Bring Zynet here' requests, grouped into ~1 km areas so you can see where to build next."""
+    from apps.network.models import CoverageRequest
+
+    if request.method == "PATCH":
+        CoverageRequest.objects.filter(pk__in=request.data.get("ids", [])).update(contacted=True)
+        return Response({"ok": True})
+    groups = {}
+    rows = list(CoverageRequest.objects.order_by("-created_at")[:2000])
+    for r in rows:
+        key = (round(float(r.latitude), 2), round(float(r.longitude), 2))
+        g = groups.setdefault(key, {"lat": key[0], "lng": key[1], "count": 0, "areas": set(), "home": 0, "business": 0, "hotspot": 0})
+        g["count"] += 1
+        g[r.wants if r.wants in ("home", "business", "hotspot") else "home"] += 1
+        if r.area:
+            g["areas"].add(r.area)
+    ranked = sorted(groups.values(), key=lambda g: -g["count"])
+    for g in ranked:
+        g["areas"] = sorted(g["areas"])[:5]
+    return Response({"areas": ranked[:50], "requests": [
+        {"id": r.pk, "name": r.name, "phone": r.phone, "area": r.area, "wants": r.wants, "lat": r.latitude, "lng": r.longitude,
+         "at": r.created_at, "contacted": r.contacted} for r in rows[:200]]})

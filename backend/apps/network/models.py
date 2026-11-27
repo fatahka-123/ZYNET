@@ -83,3 +83,51 @@ class RadiusAction(models.Model):
 
     class Meta:
         ordering = ["-at"]
+
+
+class SiteMetric(models.Model):
+    """One heartbeat sample per site per minute: powers traffic charts and alerts."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="metrics")
+    at = models.DateTimeField(db_index=True)
+    load_mbps = models.FloatField(default=0)
+    latency_ms = models.FloatField(null=True, blank=True)
+    loss_pct = models.FloatField(null=True, blank=True)
+    online = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["at"]
+
+
+class LiveSession(models.Model):
+    """Who is online right now and how fast they're going (from RADIUS accounting, refreshed every minute)."""
+
+    username = models.CharField(max_length=64, unique=True)
+    kind = models.CharField(max_length=10, default="pppoe")  # pppoe, hotspot
+    customer = models.ForeignKey("customers.Customer", null=True, blank=True, on_delete=models.SET_NULL)
+    site = models.ForeignKey(Site, null=True, blank=True, on_delete=models.SET_NULL)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    mac_address = models.CharField(max_length=17, blank=True)
+    started_at = models.DateTimeField()
+    updated_at = models.DateTimeField()
+    bytes_down = models.PositiveBigIntegerField(default=0)
+    bytes_up = models.PositiveBigIntegerField(default=0)
+    rate_down_kbps = models.PositiveIntegerField(default=0)
+    rate_up_kbps = models.PositiveIntegerField(default=0)
+    plan_down_mbps = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-rate_down_kbps"]
+
+
+class CoverageRequest(models.Model):
+    """'Bring Zynet here': people outside coverage register demand, so you build where customers are waiting."""
+
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=15)
+    area = models.CharField(max_length=120, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    wants = models.CharField(max_length=10, default="home")  # home, business, hotspot
+    created_at = models.DateTimeField(auto_now_add=True)
+    contacted = models.BooleanField(default=False)

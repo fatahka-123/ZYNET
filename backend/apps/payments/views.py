@@ -93,6 +93,7 @@ class HotspotInput(serializers.Serializer):
     plan = serializers.SlugRelatedField(slug_field="code", queryset=Plan.objects.filter(is_active=True, is_hotspot=True))
     mac = serializers.RegexField(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$", required=False, allow_blank=True)
     coupon = serializers.CharField(required=False, allow_blank=True, max_length=30)
+    send_to = serializers.CharField(required=False, allow_blank=True, max_length=15)
 
 
 @api_view(["POST"])
@@ -105,8 +106,13 @@ def hotspot_buy(request):
     phone = normalize_phone(d["phone"])
     if not phone:
         return Response({"detail": "Enter a valid M-Pesa number"}, status=400)
+    recipient = ""
+    if d.get("send_to"):
+        recipient = normalize_phone(d["send_to"])
+        if not recipient:
+            return Response({"detail": "Enter a valid phone number to send the gift to"}, status=400)
     try:
-        req = services.start_hotspot_purchase(phone, d["plan"], d.get("mac", ""), d.get("coupon", ""))
+        req = services.start_hotspot_purchase(phone, d["plan"], d.get("mac", ""), d.get("coupon", ""), recipient)
     except (ValueError, CouponError) as exc:
         return Response({"detail": str(exc)}, status=400)
     if req.status == PaymentRequest.Status.FAILED:
@@ -125,7 +131,8 @@ def hotspot_status(request, reference):
     req = PaymentRequest.objects.filter(reference=reference, purpose=PaymentRequest.Purpose.HOTSPOT).first()
     if not req:
         return Response(status=404)
-    return Response({"status": req.status, "sent_to": req.phone[:5] + "****" + req.phone[-3:] if req.phone else ""})
+    to = req.recipient_phone or req.phone
+    return Response({"status": req.status, "sent_to": to[:5] + "****" + to[-3:] if to else "", "gift": bool(req.recipient_phone)})
 
 
 hotspot_status.cls.throttle_scope = "voucher"

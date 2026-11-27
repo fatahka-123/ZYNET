@@ -350,6 +350,10 @@ def request_pause(customer, days, start_date, reason="", now=None):
         raise ValueError("You already have a pause request waiting.")
     req = PauseRequest.objects.create(customer=customer, days=days, start_date=start_date, reason=reason[:255])
     audit("pause.requested", customer.account_number, {"days": days, "start": str(start_date)})
+    from apps.staff.alerts import raise_alert
+
+    raise_alert("pause_requests", "Pause requests waiting for approval", "info",
+                f"{customer.full_name} asked to pause for {days} days.", "/admin/pauses", "pause_requests")
     notify(customer, "pause_requested", f"We've received your request to pause for {days} days from {start_date:%a %d %b}. "
                                         "You'll get an SMS when it's approved.")
     return req

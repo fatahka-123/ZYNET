@@ -33,5 +33,10 @@ def reconcile_pending_stk():
             # Paid but the callback never arrived: flag for finance (the receipt number comes via C2B/statement).
             req.result = {**req.result, "query": "paid_without_callback"}
             req.save(update_fields=["result", "updated_at"])
+            from apps.staff.alerts import raise_alert
+
+            raise_alert("missed_callback", "M-Pesa paid but no confirmation received", "critical",
+                        f"Payment request {req.reference} (KSh {req.amount}) shows paid at Safaricom but the callback never arrived. "
+                        "Check the callback URL and match the payment manually.", "/admin/payments", f"missed:{req.pk}")
         checked += 1
     return checked

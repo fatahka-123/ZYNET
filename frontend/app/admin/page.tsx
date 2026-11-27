@@ -26,7 +26,9 @@ export default function Overview() {
   const { data: d, error, loading } = useApi<any>("staff/dashboard/");
   if (loading) return <Spinner />;
   if (error || !d) return <ErrorNote message={error} />;
+  const crit = d.alerts?.critical || 0;
   const tiles: [string, any, string?][] = [
+    ["Alerts needing attention", d.alerts?.open || 0, "/admin/alerts"],
     ["Active subscribers", `${d.active} / ${d.subscribers}`],
     ["Monthly recurring revenue", ksh(d.mrr)],
     ["Paid today", `${ksh(d.payments_today.total)}`, `${d.payments_today.count} payments`],
@@ -39,7 +41,8 @@ export default function Overview() {
   ];
   return (
     <div className="stack" style={{ ["--gap" as any]: "1.25rem" }}>
-      <h1 style={{ fontSize: "1.9rem" }}>Overview</h1>
+      <div className="row between"><h1 style={{ fontSize: "1.9rem", margin: 0 }}>Overview</h1><Link className="btn ghost small" href="/admin/noc">Open live network</Link></div>
+      {crit > 0 && <div className="alert bad"><strong>{crit} critical alert{crit > 1 ? "s" : ""}.</strong> <Link href="/admin/alerts">See what needs attention</Link></div>}
       <div className="grid" style={{ ["--min" as any]: "200px" }}>
         {tiles.map(([label, value, extra]) => (
           <div key={label} className="panel">

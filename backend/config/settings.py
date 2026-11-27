@@ -194,6 +194,7 @@ CELERY_BEAT_SCHEDULE = {
     "offpeak-start": {"task": "apps.billing.tasks.offpeak_boost_start", "schedule": crontab(hour=1, minute=0)},
     "offpeak-end": {"task": "apps.billing.tasks.offpeak_boost_end", "schedule": crontab(hour=6, minute=0)},
     "detect-offline-sites": {"task": "apps.network.tasks.detect_offline_sites", "schedule": timedelta(minutes=1)},
+    "live-sessions": {"task": "apps.network.tasks.import_live_sessions", "schedule": timedelta(minutes=1)},
     "import-usage": {"task": "apps.network.tasks.import_usage", "schedule": timedelta(hours=1)},
     "reconcile-stk": {"task": "apps.payments.tasks.reconcile_pending_stk", "schedule": timedelta(minutes=5)},
 }

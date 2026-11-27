@@ -21,6 +21,13 @@ const fields: { key: string; label: string; type?: string; hint?: string }[] = [
   { key: "outage_credit_minutes", label: "Credit outages longer than (minutes)", type: "number" },
   { key: "low_data_percent", label: "Hotspot low-data warning at (% used)", type: "number", hint: "Between 50 and 99" },
   { key: "hotspot_message", label: "Zynet Wi-Fi page message" },
+  { key: "loyalty_every", label: "Free hotspot package after every N purchases (0 = off)", type: "number" },
+  { key: "happy_hour_discount", label: "Happy-hour discount on hotspot packages (%, 0 = off)", type: "number" },
+  { key: "happy_hour_start", label: "Happy hour starts (hour, 0 to 23)", type: "number" },
+  { key: "happy_hour_end", label: "Happy hour ends (hour, 0 to 23)", type: "number" },
+  { key: "alert_phones", label: "Send alerts by SMS to (comma-separated; blank = all admins)" },
+  { key: "alert_emails", label: "Send alerts by email to (comma-separated; blank = all admins)" },
+  { key: "alert_min_severity", label: "Send alerts that are at least (warning or critical)" },
 ];
 
 export default function AdminSettings() {

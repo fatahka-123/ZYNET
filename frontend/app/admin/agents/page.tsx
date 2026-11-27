@@ -23,11 +23,16 @@ export default function Agents() {
       {msg && <div className="alert">{msg}</div>}
       {loading ? <Spinner /> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Agent</th><th>Location</th><th className="num">Sales</th><th className="num">Commission earned</th><th className="num">Float</th><th>Add float</th></tr></thead>
+          <thead><tr><th>Agent</th><th>Location</th><th className="num">Sales</th><th className="num">Commission earned</th><th className="num">Float</th><th>Add float</th><th /></tr></thead>
           <tbody>{(data || []).map((a) => (
             <tr key={a.id}><td>{a.business_name}</td><td>{a.location}</td><td className="num">{a.sales}</td><td className="num">{ksh(a.commission_earned)}</td><td className="num">{ksh(a.float)}</td>
               <td><span className="row" style={{ flexWrap: "nowrap" }}><input aria-label="Amount" type="number" value={topup[a.id] || ""} onChange={(e) => setTopup({ ...topup, [a.id]: e.target.value })} style={{ width: 110, minHeight: 34 }} />
-                <button className="btn small" disabled={!topup[a.id]} onClick={() => addFloat(a.id)}>Add</button></span></td></tr>
+                <button className="btn small" disabled={!topup[a.id] || !a.active} onClick={() => addFloat(a.id)}>Add</button></span></td>
+              <td>{a.active ? <button className="btn danger small" onClick={async () => {
+                if (!window.confirm(`Remove ${a.business_name}? They'll be signed out.`)) return;
+                const r = await api(`staff/agents/${a.id}/remove/`, { method: "DELETE" });
+                setMsg(`${r.removed} removed. Float to refund: KSh ${Number(r.float_to_refund).toLocaleString()}.`); reload();
+              }}>Remove</button> : "Removed"}</td></tr>
           ))}</tbody>
         </table></div>
       )}

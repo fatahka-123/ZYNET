@@ -74,15 +74,17 @@ def start_customer_payment(customer, purpose, plan=None, coupon_code="", phone=N
     return ("failed" if req.status == PaymentRequest.Status.FAILED else "pending"), req
 
 
-def start_hotspot_purchase(phone, plan, mac_address="", coupon_code=""):
+def start_hotspot_purchase(phone, plan, mac_address="", coupon_code="", recipient_phone=""):
+    from apps.hotspot.services import hotspot_price
+
     if not plan.is_hotspot:
         raise ValueError("Not a hotspot package")
-    price, discount, coupon = plan.price, Decimal(0), None
+    price, discount, coupon = hotspot_price(plan), Decimal(0), None
     if coupon_code:
         price, discount, coupon = price_with_coupon(coupon_code, plan, phone=phone)
     req = PaymentRequest.objects.create(
         phone=phone, purpose=PaymentRequest.Purpose.HOTSPOT, plan=plan, amount=max(price, MIN_STK_AMOUNT),
-        coupon=coupon, discount=discount, mac_address=mac_address,
+        coupon=coupon, discount=discount, mac_address=mac_address, recipient_phone=recipient_phone or "",
     )
     _send_stk(req, settings.ISP["HOTSPOT_ACCOUNT"], "Wi-Fi")
     return req

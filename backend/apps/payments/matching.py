@@ -131,6 +131,12 @@ def process_payment(payment_id, assigned_customer=None, actor=None):
         payment.status = Payment.Status.UNMATCHED
         payment.save(update_fields=["status"])
         audit("payment.unmatched", f"payment:{payment.pk}", {"amount": str(payment.amount), "ref": payment.reference})
+        from apps.staff.alerts import raise_alert
+
+        raise_alert("payment_unmatched", "Payments need matching", "warning",
+                    f"KSh {payment.amount:,.0f} from {payment.payer_name or payment.payer_phone or 'unknown'} "
+                    f"(ref '{payment.reference}') couldn't be matched to a customer.", "/admin/payments?status=unmatched",
+                    "payment_unmatched")
         return payment
 
     payment.customer, payment.match_method = customer, method
@@ -192,17 +198,29 @@ def _process_hotspot(payment, req):
         payment.status, payment.note = Payment.Status.UNMATCHED, "Amount below cheapest hotspot package"
         payment.save(update_fields=["status", "note"])
         return payment
-    phone = normalize_phone(payment.payer_phone) or (req.phone if req else "")
-    voucher, code = create_voucher(plan, buyer_phone=phone, buyer=req.customer if req else None)
+    payer = normalize_phone(payment.payer_phone) or (req.phone if req else "")
+    gift_to = req.recipient_phone if req and req.recipient_phone else ""
+    phone = gift_to or payer
+    voucher, code = create_voucher(plan, buyer_phone=phone, buyer=req.customer if req else None,
+                                   sold_via="gift" if gift_to else "mpesa")
     if req and req.coupon_id:
         record_redemption(req.coupon, req.discount, phone=phone)
     if phone:
         from apps.notifications.services import _sms_backend
 
         try:
-            _sms_backend().send(phone, f"Zynet Wi-Fi code: {code}. Enter it on the Zynet Wi-Fi page to start your {plan.name} package. Works on one device only; don't share it.")
+            if gift_to:
+                _sms_backend().send(phone, f"Someone sent you Zynet Wi-Fi! Code: {code} ({plan.name}). Join the Zynet Wi-Fi "
+                                           "and enter it on the Zynet Wi-Fi page. Works on one device only.")
+                if payer:
+                    _sms_backend().send(payer, f"Your Zynet Wi-Fi gift ({plan.name}) was sent to {gift_to[:5]}****{gift_to[-3:]}.")
+            else:
+                _sms_backend().send(phone, f"Zynet Wi-Fi code: {code}. Enter it on the Zynet Wi-Fi page to start your {plan.name} package. Works on one device only; don't share it.")
         except Exception:
             log.exception("Voucher SMS failed")
+        from apps.hotspot.services import maybe_loyalty_reward
+
+        maybe_loyalty_reward(payer)
     payment.status, payment.processed_at, payment.match_method = Payment.Status.PROCESSED, timezone.now(), "hotspot"
     payment.note = f"voucher {voucher.pk} (...{voucher.code_hint})"
     payment.save()

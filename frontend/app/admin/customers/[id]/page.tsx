@@ -1,5 +1,5 @@
 "use client";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApi, Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -7,6 +7,7 @@ import { dateTime, ksh } from "@/lib/format";
 
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { data: c, reload } = useApi<any>(`staff/customers/${id}/`);
   const sites = useApi<any[]>("staff/sites/");
   const [amount, setAmount] = useState("");
@@ -34,6 +35,11 @@ export default function CustomerDetail() {
       <div className="row">
         <button className="btn danger small" onClick={() => act("suspend", { reason: "staff" })}>Suspend</button>
         <button className="btn small" onClick={() => act("reconnect")}>Reconnect</button>
+        <button className="btn danger small" style={{ marginLeft: "auto" }} onClick={async () => {
+          if (!window.confirm(`Delete ${c.name}'s account? Their internet stops and they can't sign in. Payment records are kept for accounting.`)) return;
+          try { const r = await api(`staff/customers/${id}/delete/`, { method: "DELETE" }); window.alert(r.mode === "deleted" ? "Account deleted." : "Account closed. Personal details removed; payment records kept."); router.push("/admin/customers"); }
+          catch (e: any) { setMsg(e.message); }
+        }}>Delete account</button>
       </div>
       <form className="panel row" onSubmit={(e) => { e.preventDefault(); act("credit", { amount, reason }); }}>
         <strong>Wallet adjustment</strong>

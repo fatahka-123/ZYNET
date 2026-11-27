@@ -279,6 +279,9 @@ def book_installation(request):
             address=v["address"], latitude=v["latitude"], longitude=v["longitude"],
             scheduled_for=timezone.make_aware(timezone.datetime.combine(v["preferred_date"], timezone.datetime.min.time())) + timedelta(hours=9))
     audit("job.booked", f"job:{job.pk}", {"customer": c.account_number})
+    from apps.operations.services import auto_assign
+
+    auto_assign(job)
     return Response({"job_id": job.pk, "kind": job.kind, "coverage": cov}, status=201)
 
 
@@ -401,3 +404,46 @@ def public_settings(request):
                      "support_email": c.support_email, "support_whatsapp": c.support_whatsapp,
                      "paybill_number": c.paybill_number, "hotspot_message": c.hotspot_message,
                      "max_pause_days": c.max_pause_days, "reminder_days_before": c.reminder_days_before})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def hotspot_suggest(request):
+    from apps.hotspot.services import suggest_package
+
+    return Response(suggest_package(request.query_params.get("phone", "")) or {})
+
+
+hotspot_suggest.cls.throttle_scope = "voucher"
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def coverage_request(request):
+    """'Bring Zynet here': register demand outside current coverage."""
+    from apps.network.models import CoverageRequest
+
+    phone = normalize_phone(request.data.get("phone", ""))
+    try:
+        lat, lng = float(request.data["lat"]), float(request.data["lng"])
+    except (KeyError, TypeError, ValueError):
+        return Response({"detail": "Location is required"}, status=400)
+    name = str(request.data.get("name", "")).strip()[:120]
+    if not phone or not name:
+        return Response({"detail": "Your name and phone number are required"}, status=400)
+    CoverageRequest.objects.create(name=name, phone=phone, area=str(request.data.get("area", ""))[:120],
+                                   latitude=round(lat, 6), longitude=round(lng, 6),
+                                   wants=request.data.get("wants") if request.data.get("wants") in ("home", "business", "hotspot") else "home")
+    near = CoverageRequest.objects.filter(latitude__range=(lat - 0.01, lat + 0.01), longitude__range=(lng - 0.01, lng + 0.01)).count()
+    if near in (10, 25, 50):
+        from apps.staff.alerts import raise_alert
+
+        raise_alert("coverage_demand", f"{near} people want Zynet near {request.data.get('area') or f'{lat:.3f}, {lng:.3f}'}", "info",
+                    "Enough demand to consider a new tower or hotspot there.", "/admin/demand", f"demand:{round(lat, 2)}:{round(lng, 2)}:{near}")
+    return Response({"ok": True, "people_nearby": near,
+                     "message": f"Thanks! {near} {'person' if near == 1 else 'people'} near you {'wants' if near == 1 else 'want'} Zynet. We'll text you when we arrive."}, status=201)
+
+
+coverage_request.cls.throttle_scope = "voucher"

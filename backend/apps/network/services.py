@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.audit.models import audit
 from apps.notifications.services import notify
 
-from .models import Incident, Site, UsageRecord
+from .models import Incident, LiveSession, Site, SiteMetric, UsageRecord
 
 HEARTBEAT_TIMEOUT = timedelta(minutes=5)
 
@@ -121,12 +121,36 @@ def record_heartbeat(site, stats, now=None):
     if "power_source" in clean:
         site.power_source = str(clean["power_source"])[:20]
     site.save()
+    SiteMetric.objects.create(site=site, at=now, load_mbps=site.current_load_mbps,
+                              latency_ms=_f(clean.get("latency_ms")), loss_pct=_f(clean.get("packet_loss_pct")))
+    from apps.staff.alerts import raise_alert, resolve_alerts
+
     if was_offline:
         for inc in Incident.objects.filter(status=Incident.Status.OPEN, auto_detected=True, sites=site):
             resolve_incident(inc, now)
+        resolve_alerts(f"site_offline:{site.pk}")
     if site.battery_percent is not None and site.battery_percent < 25 and site.power_source == "battery":
         audit("site.low_battery", site.name, {"battery": site.battery_percent})
+        raise_alert("low_battery", f"{site.name} battery at {site.battery_percent}%", "critical",
+                    "The site is running on battery. Send someone or restore power before it shuts down.", "/admin/noc",
+                    f"battery:{site.pk}")
+    if site.load_percent >= 90:
+        raise_alert("site_busy", f"{site.name} is {site.load_percent}% busy", "warning",
+                    "Customers may notice slower speeds at peak. Consider more capacity for this site.", "/admin/noc",
+                    f"busy:{site.pk}:{now:%Y%m%d%H}")
+    lat, loss = _f(clean.get("latency_ms")), _f(clean.get("packet_loss_pct"))
+    if (lat and lat > 150) or (loss and loss > 5):
+        raise_alert("poor_uplink", f"Poor internet link at {site.name}", "warning",
+                    f"Latency {lat} ms, packet loss {loss}%. Check the uplink dish for obstructions or weather.",
+                    "/admin/noc", f"uplink:{site.pk}:{now:%Y%m%d%H}")
     return site
+
+
+def _f(v):
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def detect_offline_sites(now=None):
@@ -136,7 +160,13 @@ def detect_offline_sites(now=None):
     for site in Site.objects.filter(is_online=True, last_seen__lt=now - HEARTBEAT_TIMEOUT):
         site.is_online = False
         site.save(update_fields=["is_online"])
+        SiteMetric.objects.create(site=site, at=now, load_mbps=0, online=False)
         open_incident([site], f"{site.name} is offline", auto=True, now=now)
+        from apps.staff.alerts import raise_alert
+
+        raise_alert("site_offline", f"{site.name} is offline", "critical",
+                    f"No report from {site.name} for 5 minutes. {site.customers.count()} customers affected; they have been notified.",
+                    "/admin/noc", f"site_offline:{site.pk}")
         n += 1
     return n
 
@@ -204,6 +234,10 @@ def diagnose(customer, now=None):
             t = Ticket.objects.create(customer=customer, category="no_internet", priority="high",
                                       description="Opened automatically by Network Doctor.",
                                       diagnosis={"checks": checks})
+            from apps.staff.alerts import raise_alert
+
+            raise_alert("network_fault_tickets", "Customers reporting no internet", "warning",
+                        "Network Doctor found faults on Zynet's side and opened tickets.", "/admin/tickets", "doctor_faults")
         ticket_id = t.pk
     return {"checked_at": now, "checks": [{"name": n, "status": s, "message": m} for n, s, m in checks],
             "verdict": verdict, "ticket_id": ticket_id}
@@ -254,3 +288,81 @@ def import_usage_from_radacct(day=None):
                 defaults={"download_mb": int(down) // 1_048_576, "upload_mb": int(up) // 1_048_576})
             n += 1
     return n
+
+
+# ---------- Live sessions (who is online, how fast) ----------
+
+def import_live_sessions(now=None):
+    """Every minute: read open sessions from FreeRADIUS accounting and work out each one's current speed."""
+    from apps.billing.models import Subscription
+
+    if "radius" not in settings.DATABASES:
+        return 0
+    now = now or timezone.now()
+    with connections["radius"].cursor() as cur:
+        cur.execute("SELECT username, framedipaddress, callingstationid, acctstarttime, "
+                    "COALESCE(acctoutputoctets,0), COALESCE(acctinputoctets,0) FROM radacct WHERE acctstoptime IS NULL")
+        rows = cur.fetchall()
+    subs = {s.pppoe_username: s for s in Subscription.objects.select_related("customer", "plan")}
+    seen = set()
+    for username, ip, mac, started, down, up in rows:
+        seen.add(username)
+        record_session_sample(username, int(down), int(up), now, ip=ip, mac=mac or "", started=started or now, sub=subs.get(username))
+    LiveSession.objects.exclude(username__in=seen).delete()
+    return len(seen)
+
+
+def record_session_sample(username, bytes_down, bytes_up, now, ip=None, mac="", started=None, sub=None):
+    s = LiveSession.objects.filter(username=username).first()
+    if s and bytes_down >= s.bytes_down and now > s.updated_at:
+        secs = (now - s.updated_at).total_seconds()
+        s.rate_down_kbps = int((bytes_down - s.bytes_down) * 8 / 1000 / secs)
+        s.rate_up_kbps = int((bytes_up - s.bytes_up) * 8 / 1000 / secs)
+    elif not s:
+        s = LiveSession(username=username, started_at=started or now, kind="pppoe" if sub else "hotspot")
+    s.bytes_down, s.bytes_up, s.updated_at = bytes_down, bytes_up, now
+    s.ip_address = ip or s.ip_address
+    s.mac_address = (mac or s.mac_address)[:17]
+    if sub:
+        s.customer, s.site, s.plan_down_mbps = sub.customer, sub.customer.site, sub.plan.download_mbps
+    s.save()
+    return s
+
+
+def noc_snapshot(hours=6):
+    """Everything the live network page shows, in one call."""
+    since = timezone.now() - timedelta(hours=hours)
+    sites = list(Site.objects.all())
+    metrics = {}
+    for m in SiteMetric.objects.filter(at__gte=since).order_by("at"):
+        metrics.setdefault(m.site_id, []).append(m)
+    sessions = list(LiveSession.objects.select_related("customer", "site")[:500])
+    return {
+        "generated_at": timezone.now(),
+        "totals": {
+            "sites_online": sum(1 for s in sites if s.is_online), "sites_total": len(sites),
+            "sessions": len(sessions),
+            "home_online": sum(1 for x in sessions if x.kind == "pppoe"),
+            "hotspot_online": sum(1 for x in sessions if x.kind == "hotspot"),
+            "down_mbps": round(sum(x.rate_down_kbps for x in sessions) / 1000, 1),
+            "up_mbps": round(sum(x.rate_up_kbps for x in sessions) / 1000, 1),
+            "open_incidents": Incident.objects.exclude(status="resolved").count(),
+        },
+        "sites": [{
+            "id": s.pk, "name": s.name, "kind": s.kind, "online": s.is_online, "last_seen": s.last_seen,
+            "load_mbps": s.current_load_mbps, "capacity_mbps": s.capacity_mbps, "load_percent": s.load_percent,
+            "latency_ms": (s.starlink_stats or {}).get("latency_ms"), "loss_pct": (s.starlink_stats or {}).get("packet_loss_pct"),
+            "power": s.power_source, "battery": s.battery_percent, "customers": s.customers.count(),
+            "online_now": sum(1 for x in sessions if x.site_id == s.pk),
+            "history": [{"at": m.at, "load": m.load_mbps, "online": m.online} for m in metrics.get(s.pk, [])][-360:],
+        } for s in sites],
+        "sessions": [{
+            "username": x.username, "kind": x.kind, "customer": x.customer and x.customer.full_name,
+            "account": x.customer and x.customer.account_number, "site": x.site and x.site.name, "ip": x.ip_address,
+            "since": x.started_at, "down_mbps": round(x.rate_down_kbps / 1000, 2), "up_mbps": round(x.rate_up_kbps / 1000, 2),
+            "plan_mbps": x.plan_down_mbps, "data_gb": round((x.bytes_down + x.bytes_up) / 1e9, 2),
+        } for x in sessions],
+        "incidents": [{"id": i.pk, "title": i.title, "status": i.status, "started_at": i.started_at,
+                       "sites": [s.name for s in i.sites.all()]}
+                      for i in Incident.objects.exclude(status="resolved").prefetch_related("sites")[:20]],
+    }
