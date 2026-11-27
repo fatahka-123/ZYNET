@@ -204,3 +204,12 @@ Every paying customer's router is checked every 3 minutes: **working**, **keeps 
 Scan QR codes and barcodes (Code 128, Code 39, EAN, Data Matrix) on device labels with the phone camera, on
 iPhone and Android, with a "take a photo of the label" fallback and a torch button. Scan from the Devices tab or
 straight into the serial fields when completing a job.
+
+## Router setup
+
+- **Admin > Router setup:** download a ready-to-import file for the main router (CCR2004), each tower router and
+  each tower antenna, with every value filled in: site token, a WireGuard key pair generated for the site, RADIUS
+  secret, SNMP and backup passwords, the server address and the Zynet Wi-Fi login pages. A checklist shows what's
+  still needed on the server (RADIUS secret, WireGuard server key and address), and the WireGuard peer to add.
+- **Technician app, on each job:** the customer's PPPoE username and password (show, hide, copy), steps for
+  MikroTik, TP-Link, Tenda, Huawei/ZTE and other routers, a one-tap MikroTik command, then "Is the customer online?".

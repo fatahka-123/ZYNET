@@ -305,3 +305,40 @@ def routers(request):
         check_customer_links()
     return Response(links_snapshot(request.query_params.get("status") or None, request.query_params.get("site") or None,
                                    str(request.query_params.get("q", "")).strip()))
+
+
+# ---------- Router setup (ready-to-import MikroTik configs) ----------
+
+@api_view(["GET"])
+@permission_classes([Admin])
+def router_setup(request):
+    from apps.network.models import Site
+    from apps.network.routerconfig import ROLES, public_url, readiness
+
+    default_role = {"core": "core", "tower": "tower", "hotspot": "ap"}
+    return Response({"public_url": public_url(), "roles": ROLES, "sites": [{
+        "id": s.pk, "name": s.name, "kind": s.kind, "default_role": default_role.get(s.kind, "tower"),
+        "readiness": {r: readiness(s, r) for r in ROLES}, "online": s.is_online, "last_seen": s.last_seen,
+    } for s in Site.objects.order_by("kind", "name")]})
+
+
+@api_view(["GET"])
+@permission_classes([Admin])
+def router_config(request, site_id):
+    from apps.network.models import Site
+    from apps.network.routerconfig import build, server_peer
+
+    site = Site.objects.filter(pk=site_id).first()
+    if not site:
+        return Response(status=404)
+    if request.query_params.get("part") == "peer":
+        return Response({"peer": server_peer(site)})
+    try:
+        name, text = build(site, request.query_params.get("role", "core"), request.query_params.get("uplink", "ether1"))
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    audit("staff.router_config", site.name, {"role": request.query_params.get("role")}, actor=request.user)
+    resp = HttpResponse(text, content_type="text/plain; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{name}"'
+    resp["Cache-Control"] = "no-store"
+    return resp

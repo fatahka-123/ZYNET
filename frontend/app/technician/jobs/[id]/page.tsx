@@ -1,6 +1,7 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import RouterLoginCard from "@/components/RouterLoginCard";
 import Scanner from "@/components/Scanner";
 import { Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -99,6 +100,7 @@ export default function JobDetail() {
       )}
       {note && <div className="alert" aria-live="polite">{note}</div>}
       <AlignmentMeter />
+      {j.router_login && <RouterLoginCard login={j.router_login} />}
       <LiveCheck id={id} />
       <form className="panel stack" onSubmit={complete}>
         <strong>Complete the job</strong>

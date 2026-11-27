@@ -1,5 +1,12 @@
 # Zynet network: CCR2004-1G-12S+2XS + FreeRADIUS
 
+> **Easiest way:** Admin > **Router setup**. Pick a site and a router (main CCR2004, tower router or tower
+> antenna) and download its file with every value already filled in (site token, WireGuard keys, RADIUS secret,
+> SNMP and backup passwords, server address, Wi-Fi login pages). Drag it into Winbox > Files and `/import` it.
+> Customer home routers are set up by the technician from the job in the technician app, which shows the
+> customer's PPPoE username and password with steps for MikroTik, TP-Link, Tenda, Huawei/ZTE and others.
+> The files below are the templates that page uses (kept in sync with `backend/apps/network/router_templates/`).
+
 ```
 Starlink ──ether1──► CCR2004 ──sfp-sfpplus1 (VLAN trunk)──► switch ──► sector APs ──► customer CPE ──► home router
    (2nd Starlink) ──sfp-sfpplus2 (S+RJ10)──┘        │

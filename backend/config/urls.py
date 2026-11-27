@@ -98,6 +98,8 @@ urlpatterns = [
     path("api/network/heartbeat/", nw.heartbeat),
     path("api/network/cpe-signal/", nw.cpe_signal),
     path("api/staff/routers/", stm.routers),
+    path("api/staff/router-setup/", stm.router_setup),
+    path("api/staff/router-setup/<int:site_id>/", stm.router_config),
     # ---- technician app ----
     path("api/tech/jobs/", op.my_jobs),
     path("api/tech/jobs/<int:job_id>/", op.job_detail),

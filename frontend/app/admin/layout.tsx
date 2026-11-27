@@ -14,7 +14,7 @@ const links: [string, string][] = [
   ["#hotspot", "Hotspot"],
   ["/admin/wifi", "Wi-Fi codes"], ["/admin/sponsors", "Sponsored Wi-Fi"], ["/admin/qr", "QR posters"],
   ["#network", "Network"],
-  ["/admin/routers", "Customer routers"], ["/admin/network", "Sites & outages"], ["/admin/jobs", "Field jobs"],
+  ["/admin/routers", "Customer routers"], ["/admin/network", "Sites & outages"], ["/admin/router-setup", "Router setup"], ["/admin/jobs", "Field jobs"],
   ["#people", "People"],
   ["/admin/team", "Team"], ["/admin/agents", "Agents"],
   ["#business", "Business"],

@@ -108,6 +108,19 @@ def summary(request):
     })
 
 
+def router_login(j):
+    """The customer's network sign-in (PPPoE) for setting up their router. Created now if it doesn't exist yet."""
+    from apps.billing.services import get_or_create_subscription
+    from apps.plans.models import Plan
+
+    plan = j.plan or j.customer.preferred_plan or Plan.objects.filter(is_hotspot=False, is_active=True).order_by("price").first()
+    if not plan:
+        return None
+    sub = get_or_create_subscription(j.customer, plan)
+    return {"username": sub.pppoe_username, "password": sub.pppoe_password, "plan": sub.plan.name,
+            "speed": f"{sub.plan.download_mbps} Mbps", "status": sub.status}
+
+
 @api_view(["GET", "PATCH"])
 @permission_classes([Tech])
 def job_detail(request, job_id):
@@ -125,7 +138,10 @@ def job_detail(request, job_id):
             from apps.notifications.services import notify
 
             notify(j.customer, "tech_en_route", "Your Zynet technician is on the way.", dedupe_key=f"enroute:{j.pk}")
-    return Response(job_json(j))
+    data = job_json(j)
+    if j.status != "done" or request.user.role != "technician":
+        data["router_login"] = router_login(j)
+    return Response(data)
 
 
 @api_view(["POST"])

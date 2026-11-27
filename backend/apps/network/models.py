@@ -30,6 +30,8 @@ class Site(models.Model):
     last_seen = models.DateTimeField(null=True, blank=True)
     is_public = models.BooleanField(default=True)  # shown on the status page
     heartbeat_token = models.CharField(max_length=40, default=_token, unique=True)
+    # Generated router secrets (WireGuard key pair, SNMP community, backup password). Admin-only; never shown publicly.
+    router_secrets = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.name
