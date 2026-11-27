@@ -25,8 +25,11 @@ class Command(BaseCommand):
     help = "Create demo data (development only)."
 
     def handle(self, *args, **opts):
-        if not settings.DEBUG:
-            raise CommandError("seed_demo only runs with DJANGO_DEBUG=true")
+        import os
+
+        # Safety: never fill a real system with demo logins by accident. Previews opt in with DEMO_DATA=1.
+        if not settings.DEBUG and os.environ.get("DEMO_DATA") != "1":
+            raise CommandError("seed_demo only runs with DJANGO_DEBUG=true or DEMO_DATA=1")
         call_command("seed_plans")
         core, _ = Site.objects.get_or_create(name="Zynet Core", defaults=dict(kind="core", latitude=-1.4740, longitude=36.9600,
                                               coverage_radius_km=4, capacity_mbps=250, current_load_mbps=95, last_seen=timezone.now(),

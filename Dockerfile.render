@@ -1,0 +1,25 @@
+# One-container build for Render: the Next.js site/apps and the Django API (plus the Celery worker and scheduler)
+# run together; the website proxies /api to Django on 127.0.0.1. For a bigger setup use docker-compose.yml.
+FROM node:22-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ .
+ENV NEXT_TELEMETRY_DISABLED=1 BACKEND_URL=http://127.0.0.1:8000
+RUN npm run build
+
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
+COPY --from=web /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app/backend
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/ .
+COPY --from=web /web/.next/standalone /app/web
+COPY --from=web /web/.next/static /app/web/.next/static
+COPY --from=web /web/public /app/web/public
+COPY deploy/render-start.sh /app/start.sh
+RUN useradd --create-home appuser && mkdir -p /app/backend/private_media && chown -R appuser /app && chmod +x /app/start.sh
+USER appuser
+CMD ["/app/start.sh"]

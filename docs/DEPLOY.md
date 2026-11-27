@@ -89,3 +89,17 @@ RADIUS, **Live network** in the admin shows real users and speeds within a minut
 - **Logs**: `docker compose logs -f api` (or `worker`, `beat`, `freeradius`, `caddy`).
 - **Phone apps**: the customer, agent and technician apps install from the browser as apps (PWA). For Google Play,
   wrap the same addresses with a Trusted Web Activity (Bubblewrap) once the site is live; no separate code is needed.
+
+## Quick preview on Render
+
+The repo includes a Render Blueprint (`render.yaml`) that runs everything in one container with a free Postgres and Redis.
+
+1. In Render: **New → Blueprint**, connect GitHub, pick **fatahka-123/ZYNET**, and click **Apply**.
+2. Wait for the first build (about 10 minutes). Open the `zynet` service's `onrender.com` address.
+3. `DEMO_DATA=1` fills it with demo customers, sites and sales. Every demo login uses the password `Zynet-Demo-2026`:
+   staff `owner` (admin), `tech` (technician), `support`; agent `agent`; customer phone `0712000001`.
+   Staff and agents sign in at `/login?staff=1`.
+
+Before real customers use it: set `DEMO_DATA` to `0`, delete or change the demo logins, and add your M-Pesa, SMS and email keys
+in the service's Environment tab. Free Render services sleep after 15 minutes idle (the first visit takes about a minute to wake),
+and the free database expires after 30 days, so move to paid plans or the server setup above for real use.

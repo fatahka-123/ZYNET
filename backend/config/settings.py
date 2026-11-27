@@ -183,6 +183,8 @@ CACHES = {
 
 # --- Celery (scheduled jobs: reminders, expiry, reconciliation) ---
 CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
+# Without a Redis/worker (e.g. a quick preview), run background jobs inline instead of failing.
+CELERY_TASK_ALWAYS_EAGER = env("CELERY_EAGER", "false", bool)
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
     "equipment-instalments": {"task": "apps.billing.tasks.collect_instalments", "schedule": timedelta(hours=6)},
