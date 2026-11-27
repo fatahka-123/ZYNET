@@ -213,6 +213,44 @@ class Command(BaseCommand):
                     v.mac_address = f"5C:CF:7F:{i:02X}:1A:{(i * 17) % 256:02X}"
                     v.used_mb = int((pl.data_cap_mb or 500) * (0.1 + i * 0.12))
                     v.save()
+        # Customer router health: a realistic mix so the monitoring page and alerts have something to show.
+        from apps.network.health import _escalate, check_customer_links
+        from apps.network.models import CustomerLink
+        from apps.staff.config import cfg as _cfg
+
+        msub = getattr(mc, "subscription", None)
+        if msub:
+            LiveSession.objects.update_or_create(username=msub.pppoe_username, defaults=dict(
+                customer=mc, site=tower, kind="pppoe", ip_address="100.64.0.40", started_at=now - timedelta(hours=9), updated_at=now,
+                bytes_down=14 * 10**9, bytes_up=2 * 10**9, rate_down_kbps=12400, rate_up_kbps=1900, plan_down_mbps=msub.plan.download_mbps))
+        if not CustomerLink.objects.filter(status__in=["offline", "unstable", "weak"]).exists():
+            check_customer_links(now)
+            links = list(CustomerLink.objects.select_related("customer").filter(status="online").exclude(customer=mc).order_by("customer__full_name"))
+            if len(links) >= 2:
+                unstable, weak = links[0], links[1]
+                unstable.reconnects = [(now - timedelta(minutes=m)).isoformat() for m in (52, 41, 30, 17, 6)]
+                unstable.status, unstable.status_since = "unstable", now - timedelta(minutes=40)
+                unstable.save()
+                weak.signal_dbm, weak.ccq_percent, weak.signal_at = -79, 61, now
+                weak.status, weak.status_since = "weak", now - timedelta(hours=3)
+                weak.save()
+                raise_alert("customer_unstable", f"{unstable.customer.full_name}'s connection keeps dropping", "warning",
+                            f"5 reconnections in the last hour ({unstable.customer.account_number}). Often power, a loose cable or a failing router.",
+                            f"/admin/customers/{unstable.customer_id}", f"cust_unstable:{unstable.customer_id}")
+                raise_alert("customer_weak", f"Weak signal at {weak.customer.full_name}", "info",
+                            f"Outdoor unit signal -79 dBm ({weak.customer.account_number}). Re-aligning the antenna usually fixes it.",
+                            f"/admin/customers/{weak.customer_id}", f"cust_weak:{weak.customer_id}")
+            for cust, mins in ((Customer.objects.filter(full_name="Samuel Ouma").first(), 50), (c, 190)):
+                if cust is None or not hasattr(cust, "subscription"):
+                    continue
+                LiveSession.objects.filter(customer=cust).delete()
+                link, _ = CustomerLink.objects.get_or_create(customer=cust)
+                link.status, link.status_since, link.last_seen = "offline", now - timedelta(minutes=mins), now - timedelta(minutes=mins)
+                _escalate(link, cust, now, _cfg())
+                link.save()
+            for l in CustomerLink.objects.filter(status="online"):
+                l.signal_dbm, l.ccq_percent, l.signal_at = -55 - (l.pk * 3) % 14, 88 + l.pk % 10, now
+                l.save(update_fields=["signal_dbm", "ccq_percent", "signal_at"])
         self.stdout.write(self.style.SUCCESS(f"Demo login for every portal: {demo_user} / {demo_pass}"))
         self.stdout.write(self.style.SUCCESS(
             f"Demo ready. Password for every demo login: {DEMO_PASSWORD}\n"

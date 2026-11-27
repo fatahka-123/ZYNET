@@ -131,3 +131,32 @@ class CoverageRequest(models.Model):
     wants = models.CharField(max_length=10, default="home")  # home, business, hotspot
     created_at = models.DateTimeField(auto_now_add=True)
     contacted = models.BooleanField(default=False)
+
+
+class CustomerLink(models.Model):
+    """Health of one home customer's connection (their outdoor unit and router), worked out every few minutes."""
+
+    class Status(models.TextChoices):
+        ONLINE = "online", "Working"
+        UNSTABLE = "unstable", "Keeps reconnecting"
+        WEAK = "weak", "Weak signal"
+        OFFLINE = "offline", "Offline"
+        TOWER_DOWN = "tower_down", "Tower offline"
+        NEVER = "never", "Never connected"
+
+    customer = models.OneToOneField("customers.Customer", on_delete=models.CASCADE, related_name="link")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEVER, db_index=True)
+    status_since = models.DateTimeField(null=True, blank=True)
+    last_seen = models.DateTimeField(null=True, blank=True)
+    session_start = models.DateTimeField(null=True, blank=True)
+    reconnects = models.JSONField(default=list, blank=True)  # timestamps of new sessions in the last 24 hours
+    signal_dbm = models.IntegerField(null=True, blank=True)
+    ccq_percent = models.PositiveIntegerField(null=True, blank=True)
+    signal_at = models.DateTimeField(null=True, blank=True)
+    cpe_mac = models.CharField(max_length=17, blank=True)
+    customer_told = models.BooleanField(default=False)
+    job_opened = models.ForeignKey("operations.InstallationJob", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["status", "-status_since"]

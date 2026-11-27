@@ -31,6 +31,11 @@ class BusinessSettings(models.Model):
     alert_phones = models.CharField(max_length=200, blank=True)  # comma-separated; blank = every admin's phone
     alert_emails = models.CharField(max_length=300, blank=True)
     alert_min_severity = models.CharField(max_length=10, default="critical")  # warning or critical
+    # Customer router monitoring
+    offline_alert_minutes = models.PositiveIntegerField(default=30)  # tell the customer + alert staff after this long
+    offline_job_minutes = models.PositiveIntegerField(default=120)   # open a repair job after this long (0 = never)
+    weak_signal_dbm = models.IntegerField(default=-75)               # outdoor unit signal at or below this = weak
+    unstable_reconnects = models.PositiveIntegerField(default=4)     # this many new sessions in an hour = unstable
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -186,3 +186,21 @@ who is also an agent). The agent and technician portals are phone apps with bott
 - **Reports** (`/admin/reports`): download payments, customers, hotspot sales and agent sales as spreadsheets.
 - **Search** at the top of every admin page (press `/`): customers, M-Pesa or bank codes, ticket numbers and Wi-Fi codes.
 - **Customer page**: 30-day usage chart, online now with live speed, change plan, send an SMS, message history and bank claims.
+
+## Customer router monitoring (`/admin/routers`)
+
+Every paying customer's router is checked every 3 minutes: **working**, **keeps reconnecting**, **weak signal**,
+**offline**, **tower offline** or **not connected yet**, with how long, last seen, signal and reconnections.
+- Offline 30 min (settable): the customer gets an SMS with simple checks; staff get an alert.
+- Offline 2 h (settable): a repair job opens and goes to the least busy technician; the customer is told.
+- 3+ customers on one working tower drop together: one critical "sector" alert.
+- 4+ reconnections an hour: "keeps dropping" alert. Signal at or below -75 dBm: "weak signal" alert.
+- Alerts clear themselves when the router is back. The customer page shows the router's health too.
+- Works with any customer router (from the PPPoE sign-in). Signal readings come from tower access points
+  (`network/mikrotik/zynet-cpe-signal.rsc`) and the technician's reading at installation.
+
+## Device scanning (technician app)
+
+Scan QR codes and barcodes (Code 128, Code 39, EAN, Data Matrix) on device labels with the phone camera, on
+iPhone and Android, with a "take a photo of the label" fallback and a torch button. Scan from the Devices tab or
+straight into the serial fields when completing a job.

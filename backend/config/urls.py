@@ -96,6 +96,8 @@ urlpatterns = [
     path("api/channels/whatsapp/", ch.whatsapp),
     # ---- network ----
     path("api/network/heartbeat/", nw.heartbeat),
+    path("api/network/cpe-signal/", nw.cpe_signal),
+    path("api/staff/routers/", stm.routers),
     # ---- technician app ----
     path("api/tech/jobs/", op.my_jobs),
     path("api/tech/jobs/<int:job_id>/", op.job_detail),

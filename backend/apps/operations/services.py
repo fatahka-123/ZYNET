@@ -46,6 +46,16 @@ def complete_job(job, technician, cpe_serial="", router_serial="", signal_dbm=No
     if job.ticket_id:
         job.ticket.status = "resolved"
         job.ticket.save(update_fields=["status", "updated_at"])
+    if signal_dbm is not None:
+        from apps.network.models import CustomerLink
+
+        link, _ = CustomerLink.objects.get_or_create(customer=customer)
+        link.signal_dbm, link.ccq_percent, link.signal_at = signal_dbm, ccq, timezone.now()
+        if job.cpe and job.cpe.mac_address:
+            link.cpe_mac = job.cpe.mac_address.upper()
+        if link.job_opened_id == job.pk:
+            link.job_opened = None
+        link.save()
     audit("job.completed", f"job:{job.pk}", {"customer": customer.account_number, "signal": signal_dbm}, actor=technician)
     return job
 

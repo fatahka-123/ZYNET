@@ -187,6 +187,7 @@ CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CELERY_TASK_ALWAYS_EAGER = env("CELERY_EAGER", "false", bool)
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "customer-links": {"task": "apps.network.tasks.check_customer_links", "schedule": timedelta(minutes=3)},
     "equipment-instalments": {"task": "apps.billing.tasks.collect_instalments", "schedule": timedelta(hours=6)},
     "expire-subscriptions": {"task": "apps.billing.tasks.expire_subscriptions", "schedule": timedelta(minutes=5)},
     "billing-reminders": {"task": "apps.notifications.tasks.send_billing_reminders", "schedule": timedelta(minutes=30)},
@@ -201,6 +202,9 @@ CELERY_BEAT_SCHEDULE = {
     "import-usage": {"task": "apps.network.tasks.import_usage", "schedule": timedelta(hours=1)},
     "reconcile-stk": {"task": "apps.payments.tasks.reconcile_pending_stk", "schedule": timedelta(minutes=5)},
 }
+if env("DEMO_DATA", "0") == "1":
+    CELERY_BEAT_SCHEDULE["demo-tick"] = {"task": "apps.network.tasks.demo_tick", "schedule": timedelta(minutes=1)}
+
 
 # FreeRADIUS database (milestone 2): set RADIUS_DB_NAME to enable FreeRadiusSQLBackend and usage import.
 if env("RADIUS_DB_NAME"):

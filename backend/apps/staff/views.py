@@ -21,7 +21,7 @@ from apps.billing.services import activate_from_wallet, sync_radius
 from apps.customers.models import Customer, WalletEntry
 from apps.hotspot.models import Coupon, Voucher
 from apps.hotspot.services import create_voucher
-from apps.network.models import Incident, Site
+from apps.network.models import CustomerLink, Incident, Site
 from apps.network.radius import backend as radius
 from apps.network.services import open_incident, resolve_incident
 from apps.notifications.services import notify
@@ -63,6 +63,8 @@ def dashboard(request):
         "payments_today": {"count": paid_today.count(), "total": paid_today.aggregate(t=Sum("amount"))["t"] or 0},
         "unmatched_payments": Payment.objects.filter(status="unmatched").count(),
         "pending_claims": PaymentClaim.objects.filter(status="pending").count(),
+        "routers": {s: n for s, n in CustomerLink.objects.filter(customer__subscription__status__in=["active", "grace"])
+                    .values_list("status").annotate(n=Count("id"))},
         "open_tickets": Ticket.objects.exclude(status="resolved").count(),
         "pause_requests": __import__("apps.billing.models", fromlist=["PauseRequest"]).PauseRequest.objects.filter(status="pending").count(),
         "open_incidents": Incident.objects.exclude(status="resolved").count(),

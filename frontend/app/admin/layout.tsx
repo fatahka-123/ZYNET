@@ -14,7 +14,7 @@ const links: [string, string][] = [
   ["#hotspot", "Hotspot"],
   ["/admin/wifi", "Wi-Fi codes"], ["/admin/sponsors", "Sponsored Wi-Fi"], ["/admin/qr", "QR posters"],
   ["#network", "Network"],
-  ["/admin/network", "Sites & outages"], ["/admin/jobs", "Field jobs"],
+  ["/admin/routers", "Customer routers"], ["/admin/network", "Sites & outages"], ["/admin/jobs", "Field jobs"],
   ["#people", "People"],
   ["/admin/team", "Team"], ["/admin/agents", "Agents"],
   ["#business", "Business"],
@@ -30,6 +30,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       "/admin/alerts": { n: d.alerts?.open || 0, tone: d.alerts?.critical ? "bad" : "" },
       "/admin/payments": { n: d.unmatched_payments },
       "/admin/claims": { n: d.pending_claims || 0 },
+      "/admin/routers": { n: (d.routers?.offline || 0) + (d.routers?.unstable || 0), tone: d.routers?.offline ? "bad" : "" },
       "/admin/tickets": { n: d.open_tickets },
       "/admin/pauses": { n: d.pause_requests },
     })).catch(() => {});

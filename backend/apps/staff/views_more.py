@@ -162,7 +162,11 @@ def customer_extra(request, customer_id):
         days.append({"date": d, "down_gb": round((u.download_mb if u else 0) / 1024, 2), "up_gb": round((u.upload_mb if u else 0) / 1024, 2)})
     s = LiveSession.objects.filter(customer=c).order_by("-updated_at").first()
     online = bool(s and s.updated_at >= timezone.now() - timedelta(minutes=10))
+    link = getattr(c, "link", None)
     return Response({
+        "link": link and {"status": link.status, "label": link.get_status_display(), "since": link.status_since,
+                          "last_seen": link.last_seen, "signal_dbm": link.signal_dbm, "ccq": link.ccq_percent,
+                          "reconnects_24h": len([t for t in link.reconnects if t >= (timezone.now() - timedelta(hours=24)).isoformat()])},
         "usage": days, "total_gb": round(sum(d["down_gb"] + d["up_gb"] for d in days), 1),
         "online": online, "live": online and {"ip": s.ip_address, "down_mbps": round(s.rate_down_kbps / 1000, 1),
                                                "up_mbps": round(s.rate_up_kbps / 1000, 1), "since": s.started_at},
@@ -286,3 +290,18 @@ def search(request):
         for v in Voucher.objects.filter(code_hint=q.upper())[:3]:
             res.append({"type": "Wi-Fi code", "label": f"...{v.code_hint} {v.plan.name} ({v.status})", "href": f"/admin/wifi?q={v.code_hint}"})
     return Response({"results": res})
+
+
+
+# ---------- Customer routers ----------
+
+@api_view(["GET", "POST"])
+@permission_classes([Staff])
+def routers(request):
+    """GET: every paying customer's connection health. POST: check everyone now instead of waiting for the next run."""
+    from apps.network.health import check_customer_links, links_snapshot
+
+    if request.method == "POST":
+        check_customer_links()
+    return Response(links_snapshot(request.query_params.get("status") or None, request.query_params.get("site") or None,
+                                   str(request.query_params.get("q", "")).strip()))

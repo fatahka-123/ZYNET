@@ -1,6 +1,7 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Scanner from "@/components/Scanner";
 import { Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cachedGet, sendOrQueue, useOnline } from "@/lib/offline";
@@ -53,6 +54,7 @@ export default function JobDetail() {
   const [photos, setPhotos] = useState<File[]>([]);
   const [msg, setMsg] = useState("");
   const [note, setNote] = useState("");
+  const [scanFor, setScanFor] = useState<"" | "cpe_serial" | "router_serial">("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   if (!j) return <Spinner />;
@@ -100,8 +102,9 @@ export default function JobDetail() {
       <LiveCheck id={id} />
       <form className="panel stack" onSubmit={complete}>
         <strong>Complete the job</strong>
-        <label className="field"><span>Outdoor CPE serial (scan the QR or type)</span><input value={f.cpe_serial} onChange={set("cpe_serial")} /></label>
-        <label className="field"><span>Router serial (if supplied)</span><input value={f.router_serial} onChange={set("router_serial")} /></label>
+        {scanFor && <Scanner onResult={(t) => { setF({ ...f, [scanFor]: t }); setScanFor(""); }} onClose={() => setScanFor("")} />}
+        <label className="field"><span>Outdoor unit serial</span><span className="row" style={{ flexWrap: "nowrap" }}><input value={f.cpe_serial} onChange={set("cpe_serial")} /><button type="button" className="btn ghost small" onClick={() => setScanFor("cpe_serial")}>Scan</button></span></label>
+        <label className="field"><span>Router serial (if supplied)</span><span className="row" style={{ flexWrap: "nowrap" }}><input value={f.router_serial} onChange={set("router_serial")} /><button type="button" className="btn ghost small" onClick={() => setScanFor("router_serial")}>Scan</button></span></label>
         <div className="row">
           <label className="field" style={{ flex: 1 }}><span>Final signal (dBm)</span><input type="number" value={f.signal_dbm} onChange={set("signal_dbm")} /></label>
           <label className="field" style={{ flex: 1 }}><span>CCQ %</span><input type="number" value={f.ccq_percent} onChange={set("ccq_percent")} /></label>

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApi, Spinner, StatusPill } from "@/components/ui";
@@ -65,6 +66,7 @@ function CustomerTools({ id, onChanged }: { id: string; onChanged: () => void })
             {x.usage.map((d: any) => <span key={d.date} title={`${d.date}: ${(d.down_gb + d.up_gb).toFixed(1)} GB`} style={{ height: `${((d.down_gb + d.up_gb) / max) * 100}%` }} />)}
           </div>
           {x.online ? <div className="alert ok">Online now at {x.live.ip}: {x.live.down_mbps} Mbps down, {x.live.up_mbps} Mbps up.</div> : <small className="muted">Not online right now.</small>}
+          {x.link && <small>Router: <strong>{x.link.label}</strong>{x.link.signal_dbm != null ? `, signal ${x.link.signal_dbm} dBm${x.link.ccq ? ` (${x.link.ccq}% quality)` : ""}` : ""}{x.link.reconnects_24h ? `, ${x.link.reconnects_24h} reconnections in 24h` : ""}. <Link href="/admin/routers">All routers</Link></small>}
         </div>
         <div className="panel stack" style={{ ["--gap" as any]: "0.6rem" }}>
           <strong>Change plan</strong>

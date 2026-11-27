@@ -64,3 +64,21 @@ Starlink ── ether1 ──► CCR2004 ── sfp-sfpplus3 (TRUNK) ── Towe
   traffic so customer limits always apply.
 - One Starlink is shared by everyone: sell plans on measured busy-hour capacity, and watch the capacity page in
   the admin dashboard. A second Starlink on sfp-sfpplus2 gives failover now and load sharing later.
+
+## Customer router monitoring
+
+The admin's **Customer routers** page (`/admin/routers`) shows every paying customer's connection: working, keeps
+reconnecting, weak signal, offline, or tower offline. It works out of the box from RADIUS accounting (the customer's
+router signs in by PPPoE), so it works with any customer router.
+
+For signal strength, load `mikrotik/zynet-cpe-signal.rsc` on each MikroTik tower access point (sector) with that
+tower's site token. Outdoor units are matched to customers by MAC address: scan the unit at installation (the
+technician app records it) or it is learned from the customer's first PPPoE session.
+
+What happens automatically (times are set in Admin → Settings):
+- offline 30 minutes while paid up: the customer gets an SMS with simple checks and staff get an alert
+- offline 2 hours: a repair job is opened and given to the least busy technician; the customer is told
+- 3 or more customers on one working tower drop together: one critical "sector" alert (check that AP)
+- 4+ reconnections in an hour: "keeps dropping" alert (power, cable or router fault)
+- signal at or below -75 dBm: "weak signal" alert (re-align the antenna)
+- back online: alerts resolve themselves

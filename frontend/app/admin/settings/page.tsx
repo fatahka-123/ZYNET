@@ -28,6 +28,10 @@ const fields: { key: string; label: string; type?: string; hint?: string }[] = [
   { key: "alert_phones", label: "Send alerts by SMS to (comma-separated; blank = all admins)" },
   { key: "alert_emails", label: "Send alerts by email to (comma-separated; blank = all admins)" },
   { key: "alert_min_severity", label: "Send alerts that are at least (warning or critical)" },
+  { key: "offline_alert_minutes", label: "Customer router offline: text the customer and alert staff after (minutes)", type: "number" },
+  { key: "offline_job_minutes", label: "Customer router offline: open a repair job after (minutes, 0 = never)", type: "number" },
+  { key: "weak_signal_dbm", label: "Weak signal at or below (dBm, e.g. -75)", type: "number" },
+  { key: "unstable_reconnects", label: "\"Keeps dropping\" after this many reconnections in an hour", type: "number" },
 ];
 
 export default function AdminSettings() {

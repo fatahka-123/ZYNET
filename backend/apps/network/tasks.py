@@ -20,3 +20,17 @@ def import_usage():
 @shared_task
 def import_live_sessions():
     return services.import_live_sessions()
+
+
+@shared_task
+def check_customer_links():
+    from .health import check_customer_links as run
+
+    return run()
+
+
+@shared_task
+def demo_tick():
+    from .demo import demo_tick as run
+
+    return run()
