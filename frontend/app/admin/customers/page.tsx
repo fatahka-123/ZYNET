@@ -49,7 +49,7 @@ export default function Customers() {
       </div>
       {loading ? <Spinner /> : (
         <>
-          <div className="table-wrap"><table>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
             <thead><tr><th>Account</th><th>Name</th><th>Phone</th><th>Plan</th><th>Status</th><th>Expires</th><th className="num">Wallet</th></tr></thead>
             <tbody>{data?.results.map((c: any) => (
               <tr key={c.id}><td><Link href={`/admin/customers/${c.id}`}>{c.account_number}</Link></td><td>{c.name}</td><td>{c.phone}</td><td>{c.plan || "—"}</td>

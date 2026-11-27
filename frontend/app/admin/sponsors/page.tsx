@@ -24,7 +24,7 @@ export default function Sponsors() {
       <p className="muted">A shop, church or brand pays you per free package. People on the Zynet Wi-Fi page see their message and get the package code by SMS (one per phone per day). Campaigns stop automatically when the budget is used.</p>
       {msg && <div className={`alert ${msg.tone}`}>{msg.text}</div>}
       {loading || !data ? <Spinner /> : data.length > 0 && (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Sponsor</th><th>Free package</th><th>Dates</th><th className="num">Seen</th><th className="num">Given</th><th className="num">To invoice</th><th>Status</th><th /></tr></thead>
           <tbody>{data.map((s) => (
             <tr key={s.id}>
@@ -44,7 +44,7 @@ export default function Sponsors() {
       <form className="panel grid" style={{ ["--min" as any]: "200px" }} onSubmit={create}>
         <strong style={{ gridColumn: "1 / -1" }}>New campaign</strong>
         <label className="field"><span>Sponsor name</span><input required value={f.name} onChange={set("name")} /></label>
-        <label className="field" style={{ gridColumn: "span 2" }}><span>Message people see (max 160)</span><input required maxLength={160} value={f.message} onChange={set("message")} /></label>
+        <label className="field span-2"><span>Message people see (max 160)</span><input required maxLength={160} value={f.message} onChange={set("message")} /></label>
         <label className="field"><span>Sponsor link (optional)</span><input type="url" value={f.link} onChange={set("link")} /></label>
         <label className="field"><span>Free package</span><select required value={f.plan} onChange={set("plan")}><option value="">Choose</option>{(plans.data || []).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
         <label className="field"><span>Max free packages</span><input type="number" min={1} value={f.max_claims} onChange={set("max_claims")} /></label>

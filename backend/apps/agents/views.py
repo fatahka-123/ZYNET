@@ -213,5 +213,7 @@ def float_topup(request):
         return Response({"detail": "Enter the M-Pesa number to charge"}, status=400)
     req = start_agent_float(agent, amount, phone)
     if req.status == PaymentRequest.Status.FAILED:
-        return Response({"detail": "M-Pesa couldn't send the prompt. Try again in a minute."}, status=502)
+        from apps.payments.services import failure_message
+
+        return Response({"detail": failure_message(req, f"FLOAT{agent.pk}")}, status=503 if req.result.get("error") == "not_configured" else 502)
     return Response({"reference": str(req.reference), "status": req.status}, status=202)

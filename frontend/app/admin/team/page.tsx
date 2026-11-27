@@ -30,7 +30,7 @@ export default function Team() {
       {error && <div className="alert bad">{error}</div>}
       {msg && <div className={`alert ${msg.tone}`}>{msg.text}</div>}
       {loading ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Phone</th><th className="num">Open jobs</th><th>Last sign-in</th><th>Status</th><th /></tr></thead>
           <tbody>{(data || []).map((u) => (
             <tr key={u.username} style={{ opacity: u.active ? 1 : 0.55 }}>
@@ -48,7 +48,7 @@ export default function Team() {
       <form className="panel grid" style={{ ["--min" as any]: "180px" }} onSubmit={add}>
         <strong style={{ gridColumn: "1 / -1" }}>Add a team member</strong>
         <label className="field"><span>Full name</span><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <label className="field"><span>Username</span><input required pattern="[a-z0-9._-]+" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} /></label>
+        <label className="field"><span>Username</span><input required pattern="[a-z0-9._\-]+" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} /></label>
         <label className="field"><span>Phone</span><input required inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
         <label className="field"><span>Email (optional)</span><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         <label className="field"><span>Role</span><select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>

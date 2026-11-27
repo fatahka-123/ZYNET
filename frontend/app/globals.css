@@ -153,7 +153,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 .pill { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; padding: 0.2rem 0.65rem; border-radius: 999px; background: var(--surface-2); color: var(--text); }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.85; }
-.pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
+/* Status text is mixed toward the body text colour so it stays readable (4.5:1) on the tinted badge in every theme. */
+.pill.ok { color: color-mix(in srgb, var(--ok) 62%, var(--text)); } .pill.warn { color: color-mix(in srgb, var(--warn) 58%, var(--text)); } .pill.bad { color: color-mix(in srgb, var(--bad) 70%, var(--text)); }
 .pill.plain::before { display: none; }
 
 .alert { padding: 0.8rem 1rem; border-radius: 12px; background: var(--surface-2); border-left: 4px solid var(--accent); }
@@ -333,3 +334,11 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .staff-top { display: flex; align-items: flex-start; gap: 0.75rem; justify-content: space-between; }
 .staff-top .admin-search { flex: 1; }
 .theme-toggle { min-width: 40px; display: inline-grid; place-items: center; }
+
+/* Sidebar text follows the sidebar's own background (the hero colour), not the button colour: in dark themes the
+   button colour is light cyan with dark text, which made the menu unreadable. */
+.staff aside a { color: color-mix(in srgb, var(--on-hero, #fff) 80%, transparent); }
+.staff aside a[aria-current="page"], .staff aside a:hover { color: var(--on-hero, #fff); background: color-mix(in srgb, var(--on-hero, #fff) 13%, transparent); }
+.staff aside .nav-group { color: var(--on-hero, #fff); opacity: 0.62; }
+.table-wrap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 720px) { .span-2 { grid-column: span 2; } }

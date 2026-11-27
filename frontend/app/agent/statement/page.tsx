@@ -40,7 +40,7 @@ export default function Statement() {
           <div key={k} className="panel"><small>{l}</small><div className="stat" style={{ fontSize: "1.4rem" }}>{d.by_kind[k]?.count || 0}</div>{k !== "registration" && <small>{ksh(d.by_kind[k]?.commission || 0)} earned</small>}</div>
         ))}
       </div>
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
         <thead><tr><th>When</th><th>What</th><th>Reference</th><th className="num">Amount</th><th className="num">Commission</th></tr></thead>
         <tbody>{(all ? d.sales : d.sales.slice(0, 30)).map((s: any, i: number) => <tr key={i}><td>{dateTime(s.at)}</td><td>{s.label}</td><td>{s.reference.startsWith("voucher:") ? "" : s.reference}</td><td className="num">{ksh(s.amount)}</td><td className="num">{Number(s.commission) ? ksh(s.commission) : ""}</td></tr>)}</tbody>
       </table></div>

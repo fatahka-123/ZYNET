@@ -26,7 +26,7 @@ export default function Jobs() {
       <h1 style={{ fontSize: "1.9rem" }}>Field jobs</h1>
       {msg && <div className="alert">{msg}</div>}
       {jobs.loading ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>#</th><th>Type</th><th>Customer</th><th>Address</th><th>When</th><th>Technician</th><th>Status</th></tr></thead>
           <tbody>{(jobs.data || []).map((j) => (
             <tr key={j.id}><td>{j.id}</td><td>{j.kind}</td><td>{j.customer} ({j.account})</td><td>{j.address}</td><td>{dateTime(j.scheduled_for)}</td>
@@ -46,7 +46,7 @@ export default function Jobs() {
       </form>
       <section className="stack">
         <h2>Equipment</h2>
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Serial</th><th>Type</th><th>Model</th><th>Status</th><th>Customer</th><th>Managed</th></tr></thead>
           <tbody>{(devices.data || []).map((d) => <tr key={d.serial}><td>{d.serial}</td><td>{d.kind}</td><td>{d.model}</td><td>{d.status}</td><td>{d.customer || "—"}</td><td>{d.managed ? "Yes" : "No"}</td></tr>)}</tbody>
         </table></div>

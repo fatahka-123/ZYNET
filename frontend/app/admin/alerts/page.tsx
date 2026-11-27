@@ -31,7 +31,7 @@ export default function Alerts() {
         <div className="panel" style={{ padding: 0 }}>
           {d.alerts.map((a: any) => (
             <div key={a.id} className="list-link alert-row" style={{ alignItems: "start" }}>
-              <span className={`sev ${a.severity}`} aria-label={a.severity} />
+              <span className={`sev ${a.severity}`} role="img" aria-label={`${a.severity} alert`} />
               <div className="stack" style={{ ["--gap" as any]: "0.25rem" }}>
                 <strong>{a.title}{a.count > 1 ? ` (${a.count} times)` : ""}</strong>
                 {a.detail && <span className="muted">{a.detail}</span>}

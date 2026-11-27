@@ -230,8 +230,12 @@ class OpsAgentStaffTests(TestCase):
         api = APIClient()
         api.force_authenticate(self.tech)
         self.assertEqual(len(api.get("/api/tech/jobs/").json()), 1)
-        bad = api.post(f"/api/tech/jobs/{job.pk}/complete/", {"cpe_serial": "NOPE"}, format="multipart")
-        self.assertEqual(bad.status_code, 400)
+        other = InstallationJob.objects.create(customer=make_customer("0799000111", "Other"), technician=self.tech)
+        r = api.post(f"/api/tech/jobs/{other.pk}/complete/", {"cpe_serial": "NEW-UNIT-1"}, format="multipart")
+        self.assertEqual(r.status_code, 200)  # a unit the store hadn't registered is added, not blocked
+        self.assertEqual(Device.objects.get(serial="NEW-UNIT-1").status, "installed")
+        taken = api.post(f"/api/tech/jobs/{job.pk}/complete/", {"cpe_serial": "NEW-UNIT-1"}, format="multipart")
+        self.assertEqual(taken.status_code, 400)  # already installed for someone else
         r = api.post(f"/api/tech/jobs/{job.pk}/complete/", {"cpe_serial": "CPE-001", "signal_dbm": "-58"}, format="multipart")
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(Device.objects.get(serial="CPE-001").customer, self.c)

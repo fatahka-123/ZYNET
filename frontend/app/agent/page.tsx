@@ -25,7 +25,7 @@ export default function AgentToday() {
       <section className="stack">
         <div className="row between"><h2 style={{ margin: 0 }}>Latest sales</h2><Link href="/agent/statement">Full statement</Link></div>
         {a.recent_sales.length === 0 ? <p className="muted">No sales yet. Your first sale shows up here.</p> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
             <thead><tr><th>When</th><th>What</th><th>Reference</th><th className="num">Amount</th><th className="num">You earned</th></tr></thead>
             <tbody>{a.recent_sales.slice(0, 8).map((s: any, i: number) => (
               <tr key={i}><td>{dateTime(s.at)}</td><td>{({ voucher: "Wi-Fi sale", renewal: "Renewal", registration: "New customer", float_topup: "Float top-up" } as any)[s.kind] || s.kind}</td>

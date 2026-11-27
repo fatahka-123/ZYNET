@@ -48,7 +48,7 @@ export default function Catalogue() {
       <section className="stack">
         <h2>Plans</h2>
         {plans.loading ? <Spinner /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
             <thead><tr><th>Name</th><th>Code</th><th>Speed</th><th>Period</th><th>Type</th><th>Active</th><th className="num">Price</th><th /></tr></thead>
             <tbody>{(plans.data || []).map((p) => (
               <tr key={p.id}><td>{p.name}</td><td>{p.code}</td><td>{p.download_mbps}/{p.upload_mbps} Mbps</td><td>{p.duration_count} {p.duration}</td>
@@ -59,7 +59,7 @@ export default function Catalogue() {
         )}
         <form className="panel grid" style={{ ["--min" as any]: "160px" }} onSubmit={savePlan}>
           <label className="field"><span>Name</span><input required value={plan.name} onChange={(e) => setPlan({ ...plan, name: e.target.value })} /></label>
-          <label className="field"><span>Code</span><input required pattern="[a-z0-9-]+" value={plan.code} onChange={(e) => setPlan({ ...plan, code: e.target.value })} /></label>
+          <label className="field"><span>Code</span><input required pattern="[a-z0-9\-]+" value={plan.code} onChange={(e) => setPlan({ ...plan, code: e.target.value })} /></label>
           <label className="field"><span>Download Mbps</span><input type="number" min={1} value={plan.download_mbps} onChange={num("download_mbps")} /></label>
           <label className="field"><span>Upload Mbps</span><input type="number" min={1} value={plan.upload_mbps} onChange={num("upload_mbps")} /></label>
           <label className="field"><span>Period</span><select value={plan.duration} onChange={(e) => setPlan({ ...plan, duration: e.target.value })}>{["hour", "day", "week", "month"].map((d) => <option key={d}>{d}</option>)}</select></label>
@@ -72,7 +72,7 @@ export default function Catalogue() {
       </section>
       <section className="stack">
         <h2>Coupons</h2>
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Used</th><th>Rules</th></tr></thead>
           <tbody>{(coupons.data || []).map((c) => (
             <tr key={c.id}><td>{c.code}</td><td>{c.kind}</td><td>{c.kind === "percent" ? `${c.value}%` : c.kind === "fixed" ? ksh(c.value) : `${c.value} h`}</td>

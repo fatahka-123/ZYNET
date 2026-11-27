@@ -22,7 +22,7 @@ export default function Agents() {
       <p className="muted">Agents pre-load float. Each sale uses float minus their commission, so Zynet is always paid up front.</p>
       {msg && <div className="alert">{msg}</div>}
       {loading ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Agent</th><th>Location</th><th className="num">Sales</th><th className="num">Commission earned</th><th className="num">Float</th><th>Add float</th><th /></tr></thead>
           <tbody>{(data || []).map((a) => (
             <tr key={a.id}><td>{a.business_name}</td><td>{a.location}</td><td className="num">{a.sales}</td><td className="num">{ksh(a.commission_earned)}</td><td className="num">{ksh(a.float)}</td>

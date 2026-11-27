@@ -16,7 +16,29 @@ from .providers.mpesa import DarajaClient, DarajaError
 MIN_STK_AMOUNT = Decimal("1")
 
 
+def mpesa_ready():
+    m = settings.MPESA
+    return bool(m.get("CONSUMER_KEY") and m.get("CONSUMER_SECRET") and m.get("PASSKEY"))
+
+
+def failure_message(req, account_ref=""):
+    """What to tell the person when the M-Pesa prompt couldn't be sent, with a way to pay that still works."""
+    from apps.staff.config import cfg
+
+    paybill = cfg().paybill_number or settings.ISP.get("PAYBILL_NUMBER", "")
+    account = account_ref or (req.customer.account_number if req and req.customer_id else "")
+    if req is not None and (req.result or {}).get("error") == "not_configured":
+        return (f"M-Pesa prompts aren't switched on yet. Pay with M-Pesa Paybill {paybill}"
+                + (f", account {account}" if account else "") + ": it's matched to you automatically.")
+    return (f"M-Pesa couldn't send the prompt right now. Try again in a minute, or pay with Paybill {paybill}"
+            + (f", account {account}" if account else "") + ".")
+
+
 def _send_stk(req, account_ref, description):
+    if not mpesa_ready():
+        req.status, req.result = PaymentRequest.Status.FAILED, {"error": "not_configured"}
+        req.save()
+        return req
     try:
         req.checkout_id = DarajaClient().stk_push(req.phone, req.amount, account_ref, description)
     except (DarajaError, Exception) as exc:  # network errors included

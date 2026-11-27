@@ -36,7 +36,7 @@ export default function Network() {
       <section className="stack">
         <h2>Sites</h2>
         {sites.loading ? <Spinner /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
             <thead><tr><th>Site</th><th>Type</th><th>Status</th><th className="num">Load</th><th className="num">Customers</th><th>Power</th><th>Uplink quality</th><th>Last report</th><th /></tr></thead>
             <tbody>{(sites.data || []).map((s) => (
               <tr key={s.id}><td>{s.name}</td><td>{s.kind}</td><td><StatusPill status={s.is_online ? "online" : "offline"} /></td>
@@ -60,7 +60,7 @@ export default function Network() {
       <section className="stack">
         <h2>Incidents</h2>
         <p className="muted">Sites that stop reporting for 5 minutes open an incident automatically, and close it when they're back. Outages over an hour are credited to customers on resolve.</p>
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Incident</th><th>Areas</th><th>Started</th><th>Status</th><th>Credited</th><th /></tr></thead>
           <tbody>{(incidents.data || []).map((i) => (
             <tr key={i.id}><td>{i.title}{i.auto ? " (auto)" : ""}</td><td>{i.sites.join(", ")}</td><td>{dateTime(i.started_at)}</td><td><StatusPill status={i.status} /></td>

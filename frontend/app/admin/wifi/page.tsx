@@ -33,7 +33,7 @@ function WifiCodes() {
         </select>
       </div>
       {loading || !data ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Code ends</th><th>Package</th><th>Buyer</th><th>Sold by</th><th>Data used</th><th>Device</th><th>Status</th><th>Bought</th><th /></tr></thead>
           <tbody>{data.vouchers.map((v: any) => (
             <tr key={v.id}>

@@ -32,7 +32,7 @@ export default function Pauses() {
       </select>
       {msg && <div className="alert">{msg}</div>}
       {loading ? <Spinner /> : (data || []).length === 0 ? <p>No requests here.</p> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Customer</th><th>From</th><th className="num">Days</th><th>Reason</th><th>Status</th>{canDecide && status === "pending" && <th>Decision</th>}</tr></thead>
           <tbody>{(data || []).map((r) => (
             <tr key={r.id}>

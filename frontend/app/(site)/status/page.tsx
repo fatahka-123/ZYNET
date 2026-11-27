@@ -26,7 +26,7 @@ export default function Status() {
             </div>
           )}
           <h2>Areas</h2>
-          <div className="table-wrap"><table>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
             <thead><tr><th>Area</th><th>Status</th><th className="num">Busy</th></tr></thead>
             <tbody>{data.areas.map((a: any) => (
               <tr key={a.name}><td>{a.name}</td><td><StatusPill status={a.online ? "online" : "offline"} /></td><td className="num">{a.load_percent}%</td></tr>

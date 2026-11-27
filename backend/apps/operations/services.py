@@ -23,7 +23,9 @@ def complete_job(job, technician, cpe_serial="", router_serial="", signal_dbm=No
         if serial:
             dev = Device.objects.select_for_update().filter(serial=serial.strip()).first()
             if not dev:
-                raise ValueError(f"Device {serial} is not in inventory. Scan it in first.")
+                # A new unit the store hasn't registered yet: add it now rather than blocking the install on site.
+                dev = Device.objects.create(serial=serial.strip()[:60], kind=field, notes="Added by technician at installation")
+                audit("device.added_at_install", dev.serial, {"job": job.pk}, actor=technician)
             if dev.status == Device.Status.INSTALLED and dev.customer_id != customer.pk:
                 raise ValueError(f"Device {serial} is already installed for another customer.")
             dev.status, dev.customer, dev.site, dev.holder = Device.Status.INSTALLED, customer, job.site, None

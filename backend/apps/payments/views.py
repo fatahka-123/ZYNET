@@ -3,6 +3,7 @@ import io
 import json
 import logging
 
+from django.conf import settings
 from django.db import transaction
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import serializers, status
@@ -72,7 +73,7 @@ def pay(request):
     if req:
         body.update({"reference": str(req.reference), "amount": req.amount})
     if outcome == "failed":
-        return Response({**body, "detail": "M-Pesa could not start the payment. Please try again."}, status=502)
+        return Response({**body, "detail": services.failure_message(req)}, status=503 if req.result.get("error") == "not_configured" else 502)
     return Response(body, status=202 if outcome == "pending" else 200)
 
 
@@ -118,7 +119,8 @@ def hotspot_buy(request):
     except (ValueError, CouponError) as exc:
         return Response({"detail": str(exc)}, status=400)
     if req.status == PaymentRequest.Status.FAILED:
-        return Response({"detail": "M-Pesa could not start the payment. Please try again."}, status=502)
+        return Response({"detail": services.failure_message(req, settings.ISP["HOTSPOT_ACCOUNT"])},
+                        status=503 if req.result.get("error") == "not_configured" else 502)
     return Response({"reference": str(req.reference), "amount": req.amount}, status=202)
 
 

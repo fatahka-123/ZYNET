@@ -133,7 +133,9 @@ def pay_for(request):
         return Response({"detail": "Check the account number and phone"}, status=400)
     outcome, req = start_customer_payment(target, "topup", phone=phone, topup_amount=v["amount"])
     if outcome == "failed":
-        return Response({"detail": "M-Pesa could not start the payment"}, status=502)
+        from apps.payments.services import failure_message
+
+        return Response({"detail": failure_message(req)}, status=503 if req.result.get("error") == "not_configured" else 502)
     return Response({"outcome": outcome, "amount": req.amount}, status=202)
 
 
@@ -519,7 +521,9 @@ def equipment_pay(request, plan_id):
     except EquipmentPlan.DoesNotExist:
         return Response(status=404)
     if req.status == "failed":
-        return Response({"detail": "M-Pesa could not start the payment. Please try again."}, status=502)
+        from apps.payments.services import failure_message
+
+        return Response({"detail": failure_message(req)}, status=503 if req.result.get("error") == "not_configured" else 502)
     return Response({"status": "pending", "reference": str(req.reference)}, status=202)
 
 

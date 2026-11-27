@@ -67,7 +67,7 @@ function Routers() {
         {status && <button className="btn ghost small" onClick={() => setStatus("")}>Show all</button>}
       </div>
       {d.links.length === 0 ? <div className="alert ok">No routers {status ? "in this group" : "to show"}.</div> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Customer</th><th>Tower</th><th>Status</th><th>For</th><th>Signal</th><th className="num">Drops (24h)</th><th>Last seen</th><th>Action taken</th><th /></tr></thead>
           <tbody>{d.links.map((l: any) => (
             <tr key={l.customer_id}>

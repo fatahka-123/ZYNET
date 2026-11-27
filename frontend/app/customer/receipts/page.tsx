@@ -22,7 +22,7 @@ export default function Receipts() {
         ))}
       </div>
       <h2>Wallet activity</h2>
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
         <thead><tr><th>Date</th><th>What</th><th className="num">Amount</th><th className="num">Balance</th></tr></thead>
         <tbody>{data.wallet.map((w: any, i: number) => (
           <tr key={i}><td>{dateTime(w.date)}</td><td>{w.kind}</td><td className="num">{ksh(w.amount)}</td><td className="num">{ksh(w.balance_after)}</td></tr>

@@ -88,7 +88,7 @@ function CustomerTools({ id, onChanged }: { id: string; onChanged: () => void })
       {x.claims.length > 0 && <p><strong>Bank claims:</strong> {x.claims.map((c: any) => `${c.txn_id} KSh ${Number(c.amount).toLocaleString()} (${c.status})`).join(", ")}</p>}
       <details className="panel">
         <summary><strong>Messages sent to this customer ({x.messages.length})</strong></summary>
-        <div className="table-wrap" style={{ marginTop: 10 }}><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more" style={{ marginTop: 10 }}><table>
           <thead><tr><th>When</th><th>Type</th><th>Channel</th><th>Message</th><th>Status</th></tr></thead>
           <tbody>{x.messages.map((m: any, i: number) => <tr key={i}><td>{dateTime(m.at)}</td><td>{m.kind.replace(/_/g, " ")}</td><td>{m.channel}</td><td style={{ maxWidth: 420 }}>{m.body}</td><td>{m.status}</td></tr>)}</tbody>
         </table></div>
@@ -142,10 +142,10 @@ export default function CustomerDetail() {
       </form>
       {msg && <div className="alert">{msg}</div>}
       <h2>Payments</h2>
-      <div className="table-wrap"><table><thead><tr><th>Date</th><th>Channel</th><th>Reference</th><th>Matched by</th><th className="num">Amount</th></tr></thead>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table><thead><tr><th>Date</th><th>Channel</th><th>Reference</th><th>Matched by</th><th className="num">Amount</th></tr></thead>
         <tbody>{c.payments.map((p: any) => <tr key={p.id}><td>{dateTime(p.date)}</td><td>{p.provider}</td><td>{p.ref}</td><td>{p.method}</td><td className="num">{ksh(p.amount)}</td></tr>)}</tbody></table></div>
       <h2>Wallet history</h2>
-      <div className="table-wrap"><table><thead><tr><th>Date</th><th>Kind</th><th>Reference</th><th className="num">Amount</th></tr></thead>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table><thead><tr><th>Date</th><th>Kind</th><th>Reference</th><th className="num">Amount</th></tr></thead>
         <tbody>{c.wallet_entries.map((w: any, i: number) => <tr key={i}><td>{dateTime(w.date)}</td><td>{w.kind}</td><td>{w.ref}</td><td className="num">{ksh(w.amount)}</td></tr>)}</tbody></table></div>
       <EquipmentPlans id={id} />
       <h2>Tickets and devices</h2>

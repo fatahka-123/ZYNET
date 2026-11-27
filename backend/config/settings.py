@@ -246,6 +246,10 @@ MPESA = {
     # Safaricom's published callback IPs; leave empty to skip the IP check in development.
     "ALLOWED_IPS": env("MPESA_ALLOWED_IPS", "", list),
 }
+import sys as _sys
+
+if "test" in _sys.argv:  # tests mock Daraja itself; give them keys so "not configured" doesn't short-circuit
+    MPESA.update({k: MPESA.get(k) or "test" for k in ("CONSUMER_KEY", "CONSUMER_SECRET", "PASSKEY")})
 
 BANK_WEBHOOK_SECRET = env("BANK_WEBHOOK_SECRET", "change-me-bank-secret")
 CARD_WEBHOOK_SECRET = env("CARD_WEBHOOK_SECRET", "change-me-card-secret")

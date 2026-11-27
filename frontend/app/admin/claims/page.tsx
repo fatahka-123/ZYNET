@@ -29,7 +29,7 @@ export default function Claims() {
       <p className="muted">When a customer pays by bank and enters the transaction ID, Zynet checks it straight away against payments received and the bank. Claims it can't confirm yet wait here and are also matched automatically when the bank's notice or statement arrives. Confirm one here only after you've seen it on the statement.</p>
       {msg && <div className={`alert ${msg.tone}`}>{msg.text}</div>}
       {loading || !data ? <Spinner /> : data.length === 0 ? <div className="alert ok">Nothing waiting.</div> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>When</th><th>Customer</th><th>Bank</th><th>Transaction ID</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
           <tbody>{data.map((c) => (
             <tr key={c.id}>

@@ -15,7 +15,7 @@ export default function Audit() {
       </select>
       {error && <div className="alert bad">{error}</div>}
       {loading ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th></tr></thead>
           <tbody>{(data || []).map((a, i) => (
             <tr key={i}><td>{dateTime(a.at)}</td><td>{a.who}</td><td>{a.action}</td><td>{a.target}</td><td style={{ whiteSpace: "normal", maxWidth: 360 }}><small>{JSON.stringify(a.data)}</small></td><td>{a.ip || "—"}</td></tr>

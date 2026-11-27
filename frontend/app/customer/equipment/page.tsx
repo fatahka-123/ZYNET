@@ -24,7 +24,7 @@ export default function Equipment() {
       {data.length === 0 ? <p className="muted">You have no equipment on instalments. Want a better Wi-Fi router? Ask support and pay for it monthly.</p> : data.map((e) => (
         <div key={e.id} className="panel stack">
           <div className="row between"><strong>{e.item}</strong><span className={`pill ${e.status === "paid" ? "ok" : ""}`}>{e.status === "paid" ? "Fully paid" : `${ksh(e.monthly)} a month`}</span></div>
-          <div className="progress" role="progressbar" aria-valuenow={e.progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${e.progress}%` }} /></div>
+          <div className="progress" role="progressbar" aria-label={`${e.item} paid`} aria-valuenow={e.progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${e.progress}%` }} /></div>
           <div className="row between"><small>Paid {ksh(e.paid)} of {ksh(e.total)}</small><small>{e.status === "active" ? `Balance ${ksh(e.balance)}` : ""}</small></div>
           {e.status === "active" && <>
             <small>Next instalment due {date(e.next_due)}. It's taken from your Zynet wallet automatically, so any payment to your account covers it.</small>

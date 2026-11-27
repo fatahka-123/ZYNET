@@ -13,7 +13,7 @@ export default function Demand() {
       <h1 style={{ fontSize: "1.9rem" }}>Coverage demand</h1>
       <p className="muted">People outside coverage tap "Bring Zynet here" on the coverage page. Requests are grouped into areas about 1 km across.</p>
       {data.areas.length === 0 ? <p>No requests yet.</p> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Area</th><th>Requests</th><th className="num">Home</th><th className="num">Hotspot</th><th className="num">Business</th><th>Map</th></tr></thead>
           <tbody>{data.areas.map((a: any) => (
             <tr key={`${a.lat},${a.lng}`}>
@@ -26,7 +26,7 @@ export default function Demand() {
         </table></div>
       )}
       <h2>Latest requests</h2>
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
         <thead><tr><th>Name</th><th>Phone</th><th>Area</th><th>Wants</th><th>When</th><th /></tr></thead>
         <tbody>{data.requests.slice(0, 50).map((r: any) => (
           <tr key={r.id} style={{ opacity: r.contacted ? 0.55 : 1 }}>

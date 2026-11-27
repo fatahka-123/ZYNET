@@ -39,7 +39,7 @@ function Payments() {
       <small>CSV columns: transaction_id, amount, reference, payer_name (payer_phone optional). Duplicates are ignored automatically.</small>
       {msg && <div className="alert">{msg}</div>}
       {loading ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Received</th><th>Channel</th><th>Receipt</th><th>Payer</th><th>Reference</th><th>Customer</th><th>Status</th><th className="num">Amount</th></tr></thead>
           <tbody>{(data || []).map((p) => (
             <tr key={p.id}><td>{dateTime(p.date)}</td><td>{p.provider}</td><td>{p.txn}</td><td>{p.payer}</td><td>{p.reference}</td>

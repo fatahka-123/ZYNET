@@ -68,7 +68,7 @@ export default function Noc() {
             </select>
           </div>
         </div>
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>Customer</th><th>Type</th><th>Site</th><th>IP</th><th>Download now</th><th className="num">Upload</th><th className="num">Data</th><th>Since</th></tr></thead>
           <tbody>{sessions.map((s: any) => (
             <tr key={s.username}>

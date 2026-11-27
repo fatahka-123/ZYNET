@@ -24,7 +24,7 @@ export default function Tickets() {
         <option value="">Open tickets</option>{["open", "in_progress", "waiting", "field_visit", "resolved"].map((s) => <option key={s}>{s}</option>)}
       </select>
       {loading ? <Spinner /> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
           <thead><tr><th>#</th><th>Customer</th><th>Problem</th><th>Photos</th><th>Priority</th><th>Assigned</th><th>Status</th><th>Opened</th></tr></thead>
           <tbody>{(data || []).map((t) => (
             <tr key={t.id} onClick={() => { setOpen(t); setMsg(""); }} style={{ cursor: "pointer" }}>

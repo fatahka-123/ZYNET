@@ -15,7 +15,7 @@ export default function EquipmentOverview() {
         <div className="panel"><small>Paying now</small><div className="stat">{data.active}</div></div>
         <div className="panel"><small>Overdue</small><div className="stat" style={{ color: data.overdue ? "var(--bad)" : undefined }}>{data.overdue}</div></div>
       </div>
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scroll sideways for more"><table>
         <thead><tr><th>Customer</th><th>Item</th><th className="num">Monthly</th><th>Progress</th><th className="num">Balance</th><th>Next due</th><th>Status</th></tr></thead>
         <tbody>{data.plans.map((e: any) => (
           <tr key={e.id}>
