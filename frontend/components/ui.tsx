@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
@@ -61,8 +62,9 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open, onClose]);
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Rendered at the end of <body>: inside a sticky, blurred header a "fixed" panel would be trapped and pushed off-screen.
+  return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="row between" style={{ marginBottom: "1rem" }}>
@@ -71,7 +73,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

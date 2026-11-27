@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { session } from "@/lib/api";
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 
 export type Tab = { href: string; label: string; icon: React.ReactNode };
 
@@ -18,7 +19,10 @@ export default function MobileShell({ title, tabs, children }: { title: string; 
         <Link href={root} aria-label={`Zynet ${title} home`} style={{ textDecoration: "none" }} className="row">
           <Logo size={28} /><span className="portal-tag">{title}</span>
         </Link>
-        <button className="btn ghost small" onClick={() => { session.clear(); router.push(root); window.location.reload(); }}>Sign out</button>
+        <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+          <ThemeToggle />
+          <button className="btn ghost small" onClick={() => { session.clear(); router.push(root); window.location.reload(); }}>Sign out</button>
+        </span>
       </header>
       <main className="app-main">{children}</main>
       <nav className="tabbar" aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>

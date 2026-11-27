@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, portalHome, session } from "@/lib/api";
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 
 export type Portal = "admin" | "technician" | "agent" | "customer";
 
@@ -43,7 +44,7 @@ function PortalLogin({ portal, onIn }: { portal: Portal; onIn: () => void }) {
   return (
     <main className="portal-login">
       <div className="portal-card stack">
-        <Link href="/" aria-label="Zynet home" style={{ textDecoration: "none" }}><Logo size={34} /></Link>
+        <div className="row between"><Link href="/" aria-label="Zynet home" style={{ textDecoration: "none" }}><Logo size={34} /></Link><ThemeToggle /></div>
         <div>
           <h1 style={{ margin: "0.6rem 0 0.2rem", fontSize: "1.8rem" }}>Zynet {i.title}</h1>
           <p className="muted" style={{ margin: 0 }}>{i.who}</p>

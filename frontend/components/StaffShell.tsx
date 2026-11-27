@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { session } from "@/lib/api";
 import Logo from "./Logo";
 import PortalGate from "./PortalGate";
+import ThemeToggle from "./ThemeToggle";
 
 /** Sidebar shell for staff apps. A link whose href starts with "#" is a group heading. */
 export default function StaffShell(props: { links: [string, string][]; roles?: string[]; badges?: Record<string, { n: number; tone?: string }>; children: React.ReactNode; top?: React.ReactNode }) {
@@ -29,7 +30,7 @@ function Shell({ links, badges = {}, children, top }:
         ))}
         <a href="#" onClick={(e) => { e.preventDefault(); session.clear(); router.push("/admin"); window.location.reload(); }}>Sign out</a>
       </aside>
-      <main>{top}{children}</main>
+      <main><div className="staff-top">{top}<ThemeToggle /></div>{children}</main>
     </div>
   );
 }
