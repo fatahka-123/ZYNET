@@ -2,7 +2,7 @@
   "name": "Zynet",
   "short_name": "Zynet",
   "description": "Beyond Connection. Pay, manage and get help with your Zynet internet.",
-  "start_url": "/app",
+  "start_url": "/customer",
   "scope": "/",
   "display": "standalone",
   "background_color": "#070C18",
@@ -15,8 +15,8 @@
   ],
   "shortcuts": [
     { "name": "Zynet Wi-Fi", "url": "/hotspot" },
-    { "name": "Pay", "url": "/app/pay" },
-    { "name": "Diagnose my internet", "url": "/app/doctor" },
-    { "name": "Chat with Zyra", "url": "/app/chat" }
+    { "name": "Pay", "url": "/customer/pay" },
+    { "name": "Diagnose my internet", "url": "/customer/doctor" },
+    { "name": "Chat with Zyra", "url": "/customer/chat" }
   ]
 }

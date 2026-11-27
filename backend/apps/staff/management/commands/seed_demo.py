@@ -1,6 +1,7 @@
 """Fill a development database with plans, sites and demo accounts so every app has something to show.
 Never run this on production."""
 from datetime import timedelta
+import os
 from decimal import Decimal
 
 from django.conf import settings
@@ -73,7 +74,7 @@ class Command(BaseCommand):
                                                                     latitude=-1.4890, longitude=36.9810, preferred_plan=standard))
         get_or_create_subscription(n, standard)
         Device.objects.get_or_create(serial="ZN-CPE-0001", defaults={"kind": "cpe", "model": "MikroTik SXTsq 5 ax"})
-        InstallationJob.objects.get_or_create(customer=n, defaults=dict(technician=tech, status="assigned", plan=standard, site=tower,
+        InstallationJob.objects.get_or_create(customer=n, technician=tech, defaults=dict(status="assigned", plan=standard, site=tower,
                                               address=n.installation_address, latitude=n.latitude, longitude=n.longitude,
                                               scheduled_for=timezone.now() + timedelta(hours=3)))
         Coupon.objects.get_or_create(code="KARIBU20", defaults={"kind": "percent", "value": 20, "description": "20% off your first month",
@@ -168,6 +169,51 @@ class Command(BaseCommand):
             ep = create_equipment_plan(c, "Wi-Fi 6 router", 6000, 4, deposit=1000)
             ep.paid = Decimal("2250")
             ep.save(update_fields=["paid"])
+        # One login that opens every portal (admin, technician, agent, customer) for showing the system.
+        demo_user = os.environ.get("DEMO_LOGIN_USERNAME", "username")
+        demo_pass = os.environ.get("DEMO_LOGIN_PASSWORD", "password")
+        mu, created = User.objects.get_or_create(username=demo_user, defaults={"role": "owner", "is_staff": True,
+                                                                              "first_name": "Demo", "last_name": "Owner",
+                                                                              "phone": "254712999999"})
+        mu.set_password(demo_pass)
+        mu.role = "owner"
+        mu.save()
+        Agent.objects.get_or_create(user=mu, defaults={"business_name": "Zynet Demo Shop", "location": "Kitengela",
+                                                       "float_balance": Decimal("10000")})
+        mc, mc_new = Customer.objects.get_or_create(user=mu, defaults=dict(full_name="Demo Customer", phone="254712999999", site=tower,
+                                                                         installation_address="Kitengela, Milimani"))
+        if mc_new:
+            mc.adjust_wallet(2500, "payment", "demo")
+            purchase_period(mc, standard, now=now - timedelta(days=12))
+            for i in range(30):
+                UsageRecord.objects.update_or_create(customer=mc, date=timezone.localdate() - timedelta(days=i),
+                                                     defaults={"download_mb": 1800 + (i * 311) % 3500, "upload_mb": 200 + (i * 41) % 400, "peak_hour": 20})
+            create_equipment_plan(mc, "Outdoor unit", 4500, 3, deposit=1500)
+            InstallationJob.objects.create(customer=n, technician=mu, status="assigned", plan=standard, site=tower,
+                                           address=n.installation_address, latitude=n.latitude, longitude=n.longitude,
+                                           scheduled_for=now + timedelta(hours=2), kind="repair", notes="Customer reports slow evenings")
+            for i, dc in enumerate(Customer.objects.filter(full_name__in=names[:3])):
+                AgentSale.objects.create(agent=mu.agent, kind="renewal", amount=1500, commission=Decimal("75"), reference=dc.account_number)
+            for amt in (50, 20, 100, 10):
+                AgentSale.objects.create(agent=mu.agent, kind="voucher", amount=amt, commission=Decimal(amt) * Decimal("0.05"))
+        from apps.payments.models import PaymentClaim
+        from apps.hotspot.models import Voucher
+        from apps.hotspot.services import create_voucher
+
+        if not PaymentClaim.objects.exists():
+            for i, dc in enumerate(Customer.objects.filter(full_name__in=names[1:3])):
+                PaymentClaim.objects.create(customer=dc, provider="bank", txn_id=f"FT26331{i}8K{i}Q", amount=Decimal("2000"))
+        if not Voucher.objects.exists():
+            hs_plans = list(Plan.objects.filter(is_hotspot=True).order_by("price")[:4])
+            for i in range(12):
+                pl = hs_plans[i % len(hs_plans)]
+                v, _ = create_voucher(pl, buyer_phone=f"2547110000{i:02d}", sold_via=["mpesa", "agent", "sponsored", "mpesa"][i % 4])
+                if i < 7:
+                    v.status, v.activated_at, v.expires_at = "active", now - timedelta(minutes=20 + i * 7), now + timedelta(hours=pl.hours)
+                    v.mac_address = f"5C:CF:7F:{i:02X}:1A:{(i * 17) % 256:02X}"
+                    v.used_mb = int((pl.data_cap_mb or 500) * (0.1 + i * 0.12))
+                    v.save()
+        self.stdout.write(self.style.SUCCESS(f"Demo login for every portal: {demo_user} / {demo_pass}"))
         self.stdout.write(self.style.SUCCESS(
             f"Demo ready. Password for every demo login: {DEMO_PASSWORD}\n"
             "  Customer app: phone 0712000001 | Staff: owner / support / tech | Agent: agent"))

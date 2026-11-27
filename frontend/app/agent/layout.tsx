@@ -1,11 +1,16 @@
 "use client";
-import StaffShell from "@/components/StaffShell";
+import MobileShell from "@/components/MobileShell";
+import PortalGate from "@/components/PortalGate";
+import { IconHome, IconMore, IconPeople, IconRenew, IconWifi } from "@/components/Icons";
 
-const links: [string, string][] = [
-  ["/agent", "Today"], ["/agent/sell", "Sell Wi-Fi"], ["/agent/renew", "Renew a customer"], ["/agent/signup", "Sign up a customer"],
-  ["/agent/customers", "My customers"], ["/agent/statement", "Sales and commission"], ["/agent/float", "Top up float"], ["/agent/settings", "Settings"],
+const tabs = [
+  { href: "/agent", label: "Today", icon: <IconHome /> },
+  { href: "/agent/sell", label: "Sell Wi-Fi", icon: <IconWifi /> },
+  { href: "/agent/renew", label: "Renew", icon: <IconRenew /> },
+  { href: "/agent/customers", label: "Customers", icon: <IconPeople /> },
+  { href: "/agent/more", label: "More", icon: <IconMore /> },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <StaffShell links={links} roles={["agent"]}>{children}</StaffShell>;
+  return <PortalGate portal="agent"><MobileShell title="Agent" tabs={tabs}>{children}</MobileShell></PortalGate>;
 }

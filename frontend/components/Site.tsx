@@ -39,7 +39,7 @@ export function SiteFooter() {
         <div className="stack" style={{ ["--gap" as any]: "0.35rem" }}>
           <strong>Pay and manage</strong>
           <Link href="/pay">Pay for someone</Link>
-          <Link href="/app">Customer app</Link>
+          <Link href="/customer">Customer app</Link>
           <span>Paybill: see the app for your account number</span>
         </div>
         <div className="stack" style={{ ["--gap" as any]: "0.35rem" }}>

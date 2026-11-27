@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts import reset as rs
 from apps.agents import views as ag
+from apps.staff import views_more as stm
 from apps.channels import views as ch
 from apps.customers import views as c
 from apps.customers import views_more as cm
@@ -116,6 +117,15 @@ urlpatterns = [
     path("api/agent/float/", ag.float_topup),
     # ---- admin dashboard ----
     path("api/staff/dashboard/", st.dashboard),
+    path("api/staff/claims/", stm.claims),
+    path("api/staff/claims/<int:claim_id>/", stm.claim_decide),
+    path("api/staff/broadcast/", stm.broadcast),
+    path("api/staff/customers/<int:customer_id>/message/", stm.customer_message),
+    path("api/staff/customers/<int:customer_id>/change-plan/", stm.customer_change_plan),
+    path("api/staff/customers/<int:customer_id>/extra/", stm.customer_extra),
+    path("api/staff/wifi-codes/", stm.vouchers),
+    path("api/staff/reports/<str:kind>/", stm.report),
+    path("api/staff/search/", stm.search),
     path("api/staff/analytics/", st.analytics),
     path("api/staff/payments/", st.payments),
     path("api/staff/tickets/", st.tickets),

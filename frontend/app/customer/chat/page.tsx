@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Msg = { role: string; content: string; actions?: { action: string; label: string; plan_code?: string }[] };
-const routes: Record<string, string> = { pay: "/app/pay", upgrade: "/app/plans", borrow_day: "/app", pause: "/app/settings", open_doctor: "/app/doctor" };
+const routes: Record<string, string> = { pay: "/customer/pay", upgrade: "/customer/plans", borrow_day: "/customer", pause: "/customer/settings", open_doctor: "/customer/doctor" };
 
 export default function Chat() {
   const router = useRouter();
@@ -45,7 +45,7 @@ export default function Chat() {
             {m.content}
             {m.actions && m.actions.length > 0 && (
               <div className="row" style={{ marginTop: "0.6rem" }}>
-                {m.actions.map((a, j) => <button key={j} className="btn small accent" onClick={() => router.push(routes[a.action] || "/app")}>{a.label}</button>)}
+                {m.actions.map((a, j) => <button key={j} className="btn small accent" onClick={() => router.push(routes[a.action] || "/customer")}>{a.label}</button>)}
               </div>
             )}
           </div>

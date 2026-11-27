@@ -80,8 +80,8 @@ function Support() {
     <div className="stack">
       <div className="row between"><h1 style={{ fontSize: "1.8rem", margin: 0 }}>Help</h1><button className="btn" onClick={() => setOpen(true)}>Report a problem</button></div>
       <div className="grid" style={{ ["--min" as any]: "150px" }}>
-        <a className="panel" href="/app/doctor" style={{ textDecoration: "none" }}><strong>Diagnose my internet</strong><p className="muted" style={{ margin: 0 }}>Instant check</p></a>
-        <a className="panel" href="/app/chat" style={{ textDecoration: "none" }}><strong>Chat with Zyra</strong><p className="muted" style={{ margin: 0 }}>English or Kiswahili</p></a>
+        <a className="panel" href="/customer/doctor" style={{ textDecoration: "none" }}><strong>Diagnose my internet</strong><p className="muted" style={{ margin: 0 }}>Instant check</p></a>
+        <a className="panel" href="/customer/chat" style={{ textDecoration: "none" }}><strong>Chat with Zyra</strong><p className="muted" style={{ margin: 0 }}>English or Kiswahili</p></a>
       </div>
       <h2>Your reports</h2>
       {loading && <Spinner />}

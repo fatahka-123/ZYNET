@@ -69,7 +69,7 @@ export default function JobDetail() {
     const form = new FormData();
     Object.entries(f).forEach(([k, v]) => v && form.append(k, v));
     photos.forEach((p) => form.append("photos", p));
-    try { await api(`tech/jobs/${id}/complete/`, { form }); router.push("/tech"); } catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
+    try { await api(`tech/jobs/${id}/complete/`, { form }); router.push("/technician"); } catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
   }
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
 

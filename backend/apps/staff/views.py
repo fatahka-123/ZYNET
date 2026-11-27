@@ -26,7 +26,7 @@ from apps.network.radius import backend as radius
 from apps.network.services import open_incident, resolve_incident
 from apps.notifications.services import notify
 from apps.operations.models import Device, InstallationJob
-from apps.payments.models import Payment
+from apps.payments.models import Payment, PaymentClaim
 from apps.plans.models import Plan
 from apps.support.models import Ticket, TicketMessage
 
@@ -62,6 +62,7 @@ def dashboard(request):
         "mrr": round(sum((monthly_value(s.plan) for s in active), Decimal(0))),
         "payments_today": {"count": paid_today.count(), "total": paid_today.aggregate(t=Sum("amount"))["t"] or 0},
         "unmatched_payments": Payment.objects.filter(status="unmatched").count(),
+        "pending_claims": PaymentClaim.objects.filter(status="pending").count(),
         "open_tickets": Ticket.objects.exclude(status="resolved").count(),
         "pause_requests": __import__("apps.billing.models", fromlist=["PauseRequest"]).PauseRequest.objects.filter(status="pending").count(),
         "open_incidents": Incident.objects.exclude(status="resolved").count(),

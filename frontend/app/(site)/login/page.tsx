@@ -1,10 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, session } from "@/lib/api";
+import { api, portalHome, session } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-const home: Record<string, string> = { customer: "/app", technician: "/tech", agent: "/agent" };
 
 export default function Login() {
   const router = useRouter();
@@ -18,7 +17,13 @@ export default function Login() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const go = (r: any) => { session.set(r.token, r.role); router.push(home[r.role] || "/admin"); };
+  const [choose, setChoose] = useState<string[] | null>(null);
+  const go = (r: any) => {
+    session.set(r.token, r.role, r.portals);
+    const portals: string[] = session.portals();
+    if (portals.length > 1) setChoose(portals);
+    else router.push(portalHome[portals[0]] || "/customer");
+  };
 
   async function withPassword(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -33,6 +38,15 @@ export default function Login() {
     try { go(await api("auth/otp/verify/", { body: { phone, code, new_password: newPassword || undefined } })); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 
+  if (choose) return (
+    <section className="section narrow stack">
+      <h1>Where to?</h1>
+      <p className="muted">This account can open several Zynet portals.</p>
+      <div className="grid" style={{ ["--min" as any]: "160px" }}>
+        {choose.map((p) => <a key={p} className="btn block" href={portalHome[p]}>{({ admin: "Admin", technician: "Technician", agent: "Agent", customer: "Customer" } as any)[p] || p}</a>)}
+      </div>
+    </section>
+  );
   return (
     <section className="section narrow stack">
       <h1>{t("signin")}</h1>
@@ -42,7 +56,7 @@ export default function Login() {
       </div>
       {mode === "password" ? (
         <form className="stack" onSubmit={withPassword}>
-          <label className="field"><span>Phone number (staff: username)</span><input required value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="username" /></label>
+          <label className="field"><span>Phone number or username</span><input required value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="username" /></label>
           <label className="field"><span>{t("password")}</span><input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
           {err && <div className="alert bad" role="alert">{err}</div>}
           <button className="btn block" disabled={busy}>{t("signin")}</button>

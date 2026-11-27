@@ -70,9 +70,9 @@ Every idea from the original plan, the innovation list and later requests, and w
 | Feature | Status | Where |
 |---|---|---|
 | Public website (home, plans, coverage, join, status, hotspots, business, help, pay for someone) | Built | `frontend/app/(site)` |
-| Customer app (PWA, installable, offline page, push) | Built | `frontend/app/app` |
+| Customer app (PWA, installable, offline page, push) | Built | `frontend/app/customer` (`/customer`) |
 | Admin dashboard (overview, customers, payments, support, network, jobs, catalogue, agents, analytics, audit) | Built | `frontend/app/admin` |
-| Technician app (jobs, alignment meter, QR scanning, completion with photos, site checks) | Built | `frontend/app/tech` |
+| Technician app (jobs, alignment meter, QR scanning, completion with photos, site checks) | Built | `frontend/app/technician` (`/technician`) |
 | Agent app (sell vouchers, renew for cash, register customers, commissions) | Built | `frontend/app/agent` |
 | Zynet logo (from the brand artwork) in every app, app icons, logo files | Built | `components/Logo.tsx`, `public/brand/`, `public/icons/` |
 | 7 colour themes matched to the logo + auto dark mode, saved per user | Built | `globals.css`, `/app/settings` |
@@ -159,3 +159,30 @@ mistake doesn't expose everything, plus logs to detect and recover fast.
 ## Going live
 
 See [DEPLOY.md](DEPLOY.md): one server, `docker compose up -d`, automatic HTTPS (Caddy), nightly backups, and addresses for the website, app, admin, agent, tech and Wi-Fi page.
+
+## Portals and sign-in
+
+Each portal has its own address and its own sign-in page:
+
+| Portal | Address | Who |
+|---|---|---|
+| Admin | `/admin` | owner, admins, support, finance |
+| Agent | `/agent` | shops and resellers |
+| Technician | `/technician` | field technicians |
+| Customer | `/customer` | home internet customers |
+
+Old addresses (`/app`, `/tech`) redirect automatically. One account can open several portals (for example an owner
+who is also an agent). The agent and technician portals are phone apps with bottom tabs, like the customer app.
+
+## More admin tools
+
+- **Bank claims** (`/admin/claims`): bank transaction IDs that customers entered and that couldn't be confirmed
+  automatically yet. Finance can confirm one after seeing it on the statement (the customer is credited and switched on)
+  or decline it with a reason (the customer gets an SMS).
+- **Messages** (`/admin/messages`): SMS everyone, active customers, those due in 3 days, expired customers, a site or a
+  plan. Ready-made texts for maintenance, outages, renewals and offers.
+- **Wi-Fi codes** (`/admin/wifi`): find a hotspot code by its last 4 characters or the buyer's phone, see data used and
+  device, free the device lock (new phone) or cancel the code.
+- **Reports** (`/admin/reports`): download payments, customers, hotspot sales and agent sales as spreadsheets.
+- **Search** at the top of every admin page (press `/`): customers, M-Pesa or bank codes, ticket numbers and Wi-Fi codes.
+- **Customer page**: 30-day usage chart, online now with live speed, change plan, send an SMS, message history and bank claims.

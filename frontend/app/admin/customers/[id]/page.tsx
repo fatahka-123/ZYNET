@@ -37,6 +37,64 @@ function EquipmentPlans({ id }: { id: string }) {
   );
 }
 
+/** Live status, 30-day usage, plan change and a direct message: everything support needs on one screen. */
+function CustomerTools({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const { data: x, reload } = useApi<any>(`staff/customers/${id}/extra/`);
+  const plans = useApi<any[]>("plans/?hotspot=0");
+  const [plan, setPlan] = useState("");
+  const [text, setText] = useState("");
+  const [note, setNote] = useState("");
+  if (!x) return null;
+  const max = Math.max(1, ...x.usage.map((d: any) => d.down_gb + d.up_gb));
+  async function changePlan() {
+    if (!plan) return; setNote("");
+    try { const r = await api(`staff/customers/${id}/change-plan/`, { body: { plan } }); setNote(`Plan changed to ${r.plan}. The customer was told by SMS.`); onChanged(); }
+    catch (e: any) { setNote(e.message); }
+  }
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setNote("");
+    try { await api(`staff/customers/${id}/message/`, { body: { message: text } }); setText(""); setNote("Message sent."); reload(); }
+    catch (e: any) { setNote(e.message); }
+  }
+  return (
+    <>
+      <div className="grid" style={{ ["--min" as any]: "300px" }}>
+        <div className="panel stack" style={{ ["--gap" as any]: "0.5rem" }}>
+          <div className="row between"><strong>Usage, last 30 days</strong><small>{x.total_gb} GB</small></div>
+          <div className="bars" role="img" aria-label={`Daily data use, ${x.total_gb} GB in 30 days`}>
+            {x.usage.map((d: any) => <span key={d.date} title={`${d.date}: ${(d.down_gb + d.up_gb).toFixed(1)} GB`} style={{ height: `${((d.down_gb + d.up_gb) / max) * 100}%` }} />)}
+          </div>
+          {x.online ? <div className="alert ok">Online now at {x.live.ip}: {x.live.down_mbps} Mbps down, {x.live.up_mbps} Mbps up.</div> : <small className="muted">Not online right now.</small>}
+        </div>
+        <div className="panel stack" style={{ ["--gap" as any]: "0.6rem" }}>
+          <strong>Change plan</strong>
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            <select aria-label="New plan" value={plan} onChange={(e) => setPlan(e.target.value)}>
+              <option value="">Choose a plan</option>{(plans.data || []).map((p) => <option key={p.code} value={p.code}>{p.name}, {p.download_mbps} Mbps, KSh {Number(p.price).toLocaleString()}</option>)}
+            </select>
+            <button className="btn small" disabled={!plan} onClick={changePlan}>Change</button>
+          </div>
+          <small className="muted">Applies now. Time already paid is kept.</small>
+          <form className="stack" style={{ ["--gap" as any]: "0.4rem" }} onSubmit={send}>
+            <strong>Send a message</strong>
+            <textarea aria-label="Message to customer" rows={2} maxLength={480} placeholder="Type an SMS to this customer" value={text} onChange={(e) => setText(e.target.value)} />
+            <button className="btn small" style={{ alignSelf: "start" }} disabled={text.trim().length < 2}>Send SMS</button>
+          </form>
+          {note && <div className="alert">{note}</div>}
+        </div>
+      </div>
+      {x.claims.length > 0 && <p><strong>Bank claims:</strong> {x.claims.map((c: any) => `${c.txn_id} KSh ${Number(c.amount).toLocaleString()} (${c.status})`).join(", ")}</p>}
+      <details className="panel">
+        <summary><strong>Messages sent to this customer ({x.messages.length})</strong></summary>
+        <div className="table-wrap" style={{ marginTop: 10 }}><table>
+          <thead><tr><th>When</th><th>Type</th><th>Channel</th><th>Message</th><th>Status</th></tr></thead>
+          <tbody>{x.messages.map((m: any, i: number) => <tr key={i}><td>{dateTime(m.at)}</td><td>{m.kind.replace(/_/g, " ")}</td><td>{m.channel}</td><td style={{ maxWidth: 420 }}>{m.body}</td><td>{m.status}</td></tr>)}</tbody>
+        </table></div>
+      </details>
+    </>
+  );
+}
+
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -73,6 +131,7 @@ export default function CustomerDetail() {
           catch (e: any) { setMsg(e.message); }
         }}>Delete account</button>
       </div>
+      <CustomerTools id={id} onChanged={reload} />
       <form className="panel row" onSubmit={(e) => { e.preventDefault(); act("credit", { amount, reason }); }}>
         <strong>Wallet adjustment</strong>
         <input aria-label="Amount" type="number" placeholder="Amount (negative to deduct)" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ maxWidth: 200 }} />

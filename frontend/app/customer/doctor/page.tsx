@@ -30,7 +30,7 @@ export default function Doctor() {
               </div>
             ))}
           </div>
-          <div className={`alert ${res.ticket_id ? "" : "ok"}`}>{res.verdict}{res.ticket_id && <> <Link href="/app/support">View ticket #{res.ticket_id}</Link></>}</div>
+          <div className={`alert ${res.ticket_id ? "" : "ok"}`}>{res.verdict}{res.ticket_id && <> <Link href="/customer/support">View ticket #{res.ticket_id}</Link></>}</div>
           {!res.ticket_id && (
             <div className="panel stack">
               <strong>Still having trouble?</strong>
@@ -39,7 +39,7 @@ export default function Doctor() {
                 <li>Move closer to the router, or check how many devices are using it.</li>
                 <li>Try a cable if you can, to rule out Wi-Fi.</li>
               </ol>
-              <Link className="btn ghost" href="/app/support?new=1">Report a problem</Link>
+              <Link className="btn ghost" href="/customer/support?new=1">Report a problem</Link>
             </div>
           )}
         </div>

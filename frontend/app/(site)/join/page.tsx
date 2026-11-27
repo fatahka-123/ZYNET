@@ -26,7 +26,7 @@ function Join() {
         installation_address: f.address, referral_code: f.referral_code } });
       session.set(r.token, "customer");
       await api("installations/book/", { body: { plan: plan.code, address: f.address, latitude: loc.lat.toFixed(6), longitude: loc.lng.toFixed(6), preferred_date: f.date } });
-      router.push("/app?welcome=1");
+      router.push("/customer?welcome=1");
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 

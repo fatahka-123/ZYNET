@@ -5,9 +5,9 @@ import { useI18n } from "@/lib/i18n";
 export default function More() {
   const { t } = useI18n();
   const items = [
-    ["/app/usage", t("usage")], ["/app/hotspot", t("hotspot")], ["/app/rewards", t("rewards")], ["/app/family", t("family")],
-    ["/app/receipts", t("receipts")], ["/app/equipment", "My equipment"], ["/app/chat", t("chat")], ["/app/doctor", t("doctor")], ["/status", "Network status"],
-    ["/pay", "Pay for someone"], ["/help", "Help centre"], ["/app/settings", t("settings")],
+    ["/customer/usage", t("usage")], ["/customer/hotspot", t("hotspot")], ["/customer/rewards", t("rewards")], ["/customer/family", t("family")],
+    ["/customer/receipts", t("receipts")], ["/customer/equipment", "My equipment"], ["/customer/chat", t("chat")], ["/customer/doctor", t("doctor")], ["/status", "Network status"],
+    ["/pay", "Pay for someone"], ["/help", "Help centre"], ["/customer/settings", t("settings")],
   ];
   return (
     <div className="stack">

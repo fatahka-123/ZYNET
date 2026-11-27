@@ -1,6 +1,6 @@
 /* Zynet service worker: offline shell + push notifications. API calls are never cached (always live). */
 const CACHE = "zynet-v1";
-const SHELL = ["/app", "/offline", "/icons/icon.svg", "/manifest.webmanifest"];
+const SHELL = ["/customer", "/offline", "/icons/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -30,5 +30,5 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(clients.openWindow("/app"));
+  e.waitUntil(clients.openWindow("/customer"));
 });

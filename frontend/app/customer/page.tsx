@@ -55,7 +55,7 @@ export default function Home() {
         </div>
         <div className="row">
           <button className="btn accent" onClick={() => setPayOpen(true)}>{t("renew")}</button>
-          <Link className="btn ghost" href="/app/plans">{t("upgrade")}</Link>
+          <Link className="btn ghost" href="/customer/plans">{t("upgrade")}</Link>
         </div>
       </section>
 
@@ -73,10 +73,10 @@ export default function Home() {
       </div>
 
       <div className="panel" style={{ padding: 0 }}>
-        <Link className="list-link" href="/app/doctor"><span>{t("doctor")}</span><span aria-hidden>›</span></Link>
-        <Link className="list-link" href="/app/chat"><span>{t("chat")}</span><span aria-hidden>›</span></Link>
-        <Link className="list-link" href="/app/usage"><span>{t("usage")}</span><span aria-hidden>›</span></Link>
-        <Link className="list-link" href="/app/rewards"><span>Invite friends, earn KSh 200</span><span aria-hidden>›</span></Link>
+        <Link className="list-link" href="/customer/doctor"><span>{t("doctor")}</span><span aria-hidden>›</span></Link>
+        <Link className="list-link" href="/customer/chat"><span>{t("chat")}</span><span aria-hidden>›</span></Link>
+        <Link className="list-link" href="/customer/usage"><span>{t("usage")}</span><span aria-hidden>›</span></Link>
+        <Link className="list-link" href="/customer/rewards"><span>Invite friends, earn KSh 200</span><span aria-hidden>›</span></Link>
       </div>
       {sub?.pppoe_username && (
         <details className="panel">

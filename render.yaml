@@ -20,6 +20,10 @@ services:
         value: 127.0.0.1,localhost,.onrender.com
       - key: DEMO_DATA
         value: "1"              # fills the system with demo customers, sites and sales so every screen has something to show
+      - key: DEMO_LOGIN_USERNAME
+        value: username         # one login that opens /admin, /agent, /technician and /customer (demo only)
+      - key: DEMO_LOGIN_PASSWORD
+        value: password         # change this in Render's Environment tab; never use it with real customers
       - key: REDIS_URL
         fromService: { type: keyvalue, name: zynet-redis, property: connectionString }
   - type: keyvalue

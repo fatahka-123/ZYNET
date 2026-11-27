@@ -20,7 +20,7 @@ export default function Help() {
       {faqs.map(([q, a]) => (
         <details key={q} className="panel"><summary><strong>{q}</strong></summary><p style={{ marginTop: "0.75rem" }}>{a}</p></details>
       ))}
-      <p>Still stuck? <Link href="/app/chat">Chat with Zyra</Link>, our assistant, or <Link href="/app/support">report a problem</Link>.</p>
+      <p>Still stuck? <Link href="/customer/chat">Chat with Zyra</Link>, our assistant, or <Link href="/customer/support">report a problem</Link>.</p>
     </section>
   );
 }

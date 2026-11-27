@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import PasswordReset from "@/components/PasswordReset";
 
-const home: Record<string, string> = { customer: "/app", technician: "/tech", agent: "/agent" };
+const home: Record<string, string> = { customer: "/customer", technician: "/technician", agent: "/agent" };
 
 export default function Forgot() {
   const router = useRouter();

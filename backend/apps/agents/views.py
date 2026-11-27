@@ -111,7 +111,7 @@ def register_customer(request):
     c = Customer.objects.create(user=user, full_name=name, phone=phone,
                                 installation_address=str(request.data.get("address", ""))[:255])
     _sms_backend().send(phone, f"Karibu Zynet, {name.split()[0]}! Your account is {c.account_number}. "
-                               "Open zynet.co.ke/app to set your password and choose a plan.")
+                               "Open zynet.co.ke/customer to set your password and choose a plan.")
     from apps.audit.models import audit
 
     audit("agent.registered_customer", c.account_number, {"agent": request.user.agent.business_name}, actor=request.user)

@@ -31,6 +31,15 @@ export default {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${BACKEND}/api/:path*/` }];
   },
+  async redirects() {
+    // Old portal addresses keep working.
+    return [
+      { source: "/app", destination: "/customer", permanent: true },
+      { source: "/app/:path*", destination: "/customer/:path*", permanent: true },
+      { source: "/tech", destination: "/technician", permanent: true },
+      { source: "/tech/:path*", destination: "/technician/:path*", permanent: true },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

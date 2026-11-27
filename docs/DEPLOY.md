@@ -8,7 +8,7 @@ background automation on **one server** with automatic HTTPS. Plan on about an h
 - **A server**: a VPS with 2 vCPU, 4 GB RAM, 60 GB SSD, Ubuntu 24.04. A Nairobi data centre keeps M-Pesa callbacks and the
   Wi-Fi page fast; any provider with a fixed public IP works.
 - **The domain** `zynet.co.ke` (or yours). In its DNS, create **A records** pointing at the server's IP for:
-  `@`, `www`, `app`, `admin`, `agent`, `tech`, `wifi`.
+  `@`, `www`, `admin`, `agent`, `customer`, `technician`, `wifi`.
 - **Accounts and keys** (put them in `.env` in step 3):
   - Safaricom Daraja: consumer key/secret, shortcode, passkey (production approval for STK Push and C2B).
   - An SMS provider (Africa's Talking or similar): API key and sender ID.
@@ -50,10 +50,10 @@ Open `https://zynet.co.ke`. The HTTPS certificate appears within a minute of fir
 | Address | Who it's for |
 |---|---|
 | `zynet.co.ke` | Public website |
-| `app.zynet.co.ke` → `/app` | Customer app (install it from the browser menu: "Add to home screen") |
+| `customer.zynet.co.ke` → `/customer` | Customer app (install it from the browser menu: "Add to home screen") |
 | `admin.zynet.co.ke` → `/admin` | Admin dashboard |
 | `agent.zynet.co.ke` → `/agent` | Agent app |
-| `tech.zynet.co.ke` → `/tech` | Technician app |
+| `technician.zynet.co.ke` → `/technician` | Technician app |
 | `wifi.zynet.co.ke` | Zynet Wi-Fi page (hotspot) |
 
 ## 5. Connect M-Pesa
@@ -96,9 +96,8 @@ The repo includes a Render Blueprint (`render.yaml`) that runs everything in one
 
 1. In Render: **New → Blueprint**, connect GitHub, pick **fatahka-123/ZYNET**, and click **Apply**.
 2. Wait for the first build (about 10 minutes). Open the `zynet` service's `onrender.com` address.
-3. `DEMO_DATA=1` fills it with demo customers, sites and sales. Every demo login uses the password `Zynet-Demo-2026`:
-   staff `owner` (admin), `tech` (technician), `support`; agent `agent`; customer phone `0712000001`.
-   Staff and agents sign in at `/login?staff=1`.
+3. `DEMO_DATA=1` fills it with demo customers, sites and sales. The demo login `username` / `password` (set by
+   `DEMO_LOGIN_USERNAME` and `DEMO_LOGIN_PASSWORD`) opens every portal: `/admin`, `/agent`, `/technician`, `/customer`.
 
 Before real customers use it: set `DEMO_DATA` to `0`, delete or change the demo logins, and add your M-Pesa, SMS and email keys
 in the service's Environment tab. Free Render services sleep after 15 minutes idle (the first visit takes about a minute to wake),

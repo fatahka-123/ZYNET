@@ -5,3 +5,10 @@ export const IconPlans = () => <svg viewBox="0 0 24 24" {...s}><path d="M5 18a10
 export const IconHelp = () => <svg viewBox="0 0 24 24" {...s}><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4M12 16h.01" /></svg>;
 export const IconMore = () => <svg viewBox="0 0 24 24" {...s}><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg>;
 export const IconChevron = () => <svg width="18" height="18" viewBox="0 0 24 24" {...s}><path d="M9 6l6 6-6 6" /></svg>;
+export const IconWifi = () => <svg viewBox="0 0 24 24" {...s}><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0" /><circle cx="12" cy="19.5" r="1" /></svg>;
+export const IconRenew = () => <svg viewBox="0 0 24 24" {...s}><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" /></svg>;
+export const IconPeople = () => <svg viewBox="0 0 24 24" {...s}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></svg>;
+export const IconJobs = () => <svg viewBox="0 0 24 24" {...s}><rect x="4" y="4" width="16" height="17" rx="2" /><path d="M9 4V2.5h6V4M8 10h8M8 14h8M8 18h5" /></svg>;
+export const IconBox = () => <svg viewBox="0 0 24 24" {...s}><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></svg>;
+export const IconTower = () => <svg viewBox="0 0 24 24" {...s}><path d="M12 9 7 21M12 9l5 12M8.5 17h7M10 13h4" /><circle cx="12" cy="7" r="1.6" /><path d="M7.5 3.5a6.5 6.5 0 0 0 0 7M16.5 3.5a6.5 6.5 0 0 1 0 7" /></svg>;
+export const IconUser = () => <svg viewBox="0 0 24 24" {...s}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>;

@@ -39,7 +39,7 @@ export default function TechHome() {
           <div className="panel"><small>Due today</small><div className="stat">{s.today}</div></div>
           <div className="panel"><small>Open jobs</small><div className="stat">{s.open}</div></div>
           <div className="panel"><small>Done this week</small><div className="stat">{s.done_week}</div>{s.avg_signal_week && <small>Avg signal {s.avg_signal_week} dBm</small>}</div>
-          <Link href="/tech/inventory" className="panel" style={{ textDecoration: "none" }}><small>Devices with me</small><div className="stat">{s.devices_held}</div></Link>
+          <Link href="/technician/inventory" className="panel" style={{ textDecoration: "none" }}><small>Devices with me</small><div className="stat">{s.devices_held}</div></Link>
         </div>
       )}
       <div className="tabs" role="tablist">
@@ -67,7 +67,7 @@ export default function TechHome() {
                 </span>
                 {j.plan && <small>{j.plan}{j.site ? `, from ${j.site}` : ""}{view === "done" && j.signal_dbm ? `. Signal ${j.signal_dbm} dBm` : ""}</small>}
                 <div className="row">
-                  {view === "pool" ? <button className="btn accent small" onClick={() => claim(j.id)}>Take this job</button> : <Link className="btn small" href={`/tech/jobs/${j.id}`}>Open</Link>}
+                  {view === "pool" ? <button className="btn accent small" onClick={() => claim(j.id)}>Take this job</button> : <Link className="btn small" href={`/technician/jobs/${j.id}`}>Open</Link>}
                   {view !== "done" && <a className="btn ghost small" href={`tel:+${j.customer.phone}`}>Call</a>}
                   {view !== "done" && j.lat && <a className="btn ghost small" href={`https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}`} target="_blank" rel="noopener noreferrer">Directions</a>}
                 </div>

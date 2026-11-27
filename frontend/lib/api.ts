@@ -12,19 +12,36 @@ export class ApiError extends Error {
 
 const TOKEN_KEY = "zynet.token";
 const ROLE_KEY = "zynet.role";
+const PORTALS_KEY = "zynet.portals";
 
 export const session = {
   token: () => (typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY)),
   role: () => (typeof window === "undefined" ? null : window.localStorage.getItem(ROLE_KEY)),
-  set(token: string, role: string) {
+  /** Portals this account may open: admin, technician, agent, customer. */
+  portals: (): string[] => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(window.localStorage.getItem(PORTALS_KEY) || "[]"); } catch { return []; }
+  },
+  set(token: string, role: string, portals?: string[]) {
     window.localStorage.setItem(TOKEN_KEY, token);
     window.localStorage.setItem(ROLE_KEY, role);
+    window.localStorage.setItem(PORTALS_KEY, JSON.stringify(portals || defaultPortals(role)));
   },
   clear() {
     window.localStorage.removeItem(TOKEN_KEY);
     window.localStorage.removeItem(ROLE_KEY);
+    window.localStorage.removeItem(PORTALS_KEY);
   },
 };
+
+export function defaultPortals(role: string): string[] {
+  if (role === "owner") return ["admin", "technician"];
+  if (role === "admin") return ["admin", "technician"];
+  if (role === "support" || role === "finance") return ["admin"];
+  return [role];
+}
+
+export const portalHome: Record<string, string> = { admin: "/admin", technician: "/technician", agent: "/agent", customer: "/customer" };
 
 function messageFrom(data: any, status: number): string {
   if (!data) return status >= 500 ? "Zynet is having trouble right now. Try again in a minute." : "Something went wrong.";

@@ -47,14 +47,10 @@ def my_jobs(request):
     if view == "pool":
         qs = qs.filter(technician__isnull=True, status=InstallationJob.Status.NEW)
     elif view == "done":
-        qs = qs.filter(status=InstallationJob.Status.DONE).order_by("-completed_at")
-        if request.user.role == "technician":
-            qs = qs.filter(technician=request.user)
-        qs = qs[:50]
+        qs = qs.filter(status=InstallationJob.Status.DONE, technician=request.user).order_by("-completed_at")[:50]
     else:
-        qs = qs.exclude(status__in=["done", "cancelled"])
-        if request.user.role == "technician":
-            qs = qs.filter(technician=request.user)
+        # The technician app always shows the signed-in person's own jobs; admins see everyone's in Field jobs.
+        qs = qs.exclude(status__in=["done", "cancelled"]).filter(technician=request.user)
     return Response([job_json(j) for j in qs[:100]])
 
 

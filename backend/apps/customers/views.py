@@ -123,10 +123,26 @@ def login(request):
         return Response({"detail": "Wrong phone number or password"}, status=400)
     audit("auth.login", user.username, actor=user, ip=client_ip(request))
     token, _ = Token.objects.get_or_create(user=user)
-    return Response({"token": token.key, "role": user.role, "name": user.first_name or user.username})
+    return Response({"token": token.key, "role": user.role, "name": user.first_name or user.username,
+                     "portals": portals_for(user)})
 
 
 login.cls.throttle_scope = "login"
+
+
+def portals_for(user):
+    """Which portals this account can open: admin, technician, agent, customer."""
+    out = []
+    if user.role in ("owner", "admin", "support", "finance"):
+        out.append("admin")
+    if user.role in ("owner", "admin", "technician"):
+        out.append("technician")
+    agent = getattr(user, "agent", None)
+    if agent is not None and agent.is_active:
+        out.append("agent")
+    if hasattr(user, "customer"):
+        out.append("customer")
+    return out
 
 
 class MeUpdate(serializers.Serializer):

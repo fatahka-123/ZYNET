@@ -1,15 +1,15 @@
 # HTTPS for every Zynet address. Caddy fetches and renews Let's Encrypt certificates by itself.
-# Point these DNS A records at the server first: zynet.co.ke, www, app, admin, wifi.
-{$ZYNET_DOMAIN}, www.{$ZYNET_DOMAIN}, app.{$ZYNET_DOMAIN}, admin.{$ZYNET_DOMAIN}, agent.{$ZYNET_DOMAIN}, tech.{$ZYNET_DOMAIN} {
+# Point these DNS A records at the server first: @, www, admin, agent, customer, technician, wifi.
+{$ZYNET_DOMAIN}, www.{$ZYNET_DOMAIN}, admin.{$ZYNET_DOMAIN}, agent.{$ZYNET_DOMAIN}, customer.{$ZYNET_DOMAIN}, technician.{$ZYNET_DOMAIN} {
 	encode zstd gzip
 	@admin host admin.{$ZYNET_DOMAIN}
 	redir @admin / https://{$ZYNET_DOMAIN}/admin 302
 	@agent host agent.{$ZYNET_DOMAIN}
 	redir @agent / https://{$ZYNET_DOMAIN}/agent 302
-	@tech host tech.{$ZYNET_DOMAIN}
-	redir @tech / https://{$ZYNET_DOMAIN}/tech 302
-	@app host app.{$ZYNET_DOMAIN}
-	redir @app / https://{$ZYNET_DOMAIN}/app 302
+	@customer host customer.{$ZYNET_DOMAIN}
+	redir @customer / https://{$ZYNET_DOMAIN}/customer 302
+	@technician host technician.{$ZYNET_DOMAIN}
+	redir @technician / https://{$ZYNET_DOMAIN}/technician 302
 	reverse_proxy web:3000
 	log
 }
