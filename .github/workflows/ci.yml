@@ -1,0 +1,31 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt bandit
+      - run: python manage.py makemigrations --check --dry-run
+        env: { DJANGO_DEBUG: "true" }
+      - run: python manage.py test tests
+        env: { DJANGO_DEBUG: "true", LOG_LEVEL: "ERROR" }
+      - name: Production security check
+        run: python manage.py check --deploy --fail-level WARNING
+        env: { DJANGO_SECRET_KEY: "ci-only-${{ github.run_id }}-not-a-real-secret-value-xxxxxxxxxxxx", DJANGO_ALLOWED_HOSTS: "api.zynet.co.ke" }
+      - name: Security scan
+        run: bandit -q -r apps config -ll
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run build

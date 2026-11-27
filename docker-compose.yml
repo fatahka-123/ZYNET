@@ -1,0 +1,43 @@
+# Zynet: whole platform on one server. Put Nginx or Cloudflare with HTTPS in front of "web" and "api".
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_DB: zynet, POSTGRES_USER: zynet, POSTGRES_PASSWORD: "${DATABASE_PASSWORD:?set in .env}" }
+    volumes: [pgdata:/var/lib/postgresql/data, ./network/freeradius/schema.sql:/docker-entrypoint-initdb.d/20-radius.sql:ro]
+    restart: unless-stopped
+  redis:
+    image: redis:7
+    restart: unless-stopped
+  api:
+    build: ./backend
+    env_file: .env
+    depends_on: [db, redis]
+    command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [media:/app/private_media]
+    restart: unless-stopped
+  worker:
+    build: ./backend
+    env_file: .env
+    command: celery -A config worker -l info
+    depends_on: [db, redis]
+    restart: unless-stopped
+  beat:
+    build: ./backend
+    env_file: .env
+    command: celery -A config beat -l info
+    depends_on: [db, redis]
+    restart: unless-stopped
+  web:
+    build: ./frontend
+    environment: { BACKEND_URL: "http://api:8000" }
+    depends_on: [api]
+    ports: ["127.0.0.1:3000:3000"]
+    restart: unless-stopped
+  freeradius:
+    build: ./network/freeradius
+    env_file: .env
+    depends_on: [db]
+    ports: ["10.255.0.2:1812:1812/udp", "10.255.0.2:1813:1813/udp"]   # only on the WireGuard interface
+    restart: unless-stopped
+volumes: { pgdata: {}, media: {} }

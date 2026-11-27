@@ -1,0 +1,45 @@
+/*
+  Colour themes shared by every app (customer app, admin, technician, agent, hotspot portal).
+  The frontend sets <html data-theme="midnight"> from the user's saved choice (GET /api/me -> theme).
+  "auto" = no data-theme attribute: follows the phone's light/dark setting.
+  Every pair of text/background colours below meets WCAG AA contrast (4.5:1) or better.
+*/
+:root,
+[data-theme="daylight"] {
+  --bg: #f7f9fc; --surface: #ffffff; --text: #0f172a; --text-muted: #475569;
+  --primary: #1d4ed8; --on-primary: #ffffff; --accent: #0ea5e9;
+  --success: #15803d; --warning: #b45309; --danger: #b91c1c; --border: #e2e8f0;
+  --radius: 14px; --font: "Inter", system-ui, sans-serif;
+}
+[data-theme="midnight"] {
+  --bg: #0b1120; --surface: #111827; --text: #e5e7eb; --text-muted: #9ca3af;
+  --primary: #2dd4bf; --on-primary: #042f2e; --accent: #38bdf8;
+  --success: #4ade80; --warning: #fbbf24; --danger: #f87171; --border: #1f2937;
+}
+[data-theme="savanna"] {
+  --bg: #fdf8f1; --surface: #ffffff; --text: #3b2410; --text-muted: #7c5a3a;
+  --primary: #b45309; --on-primary: #ffffff; --accent: #c2410c;
+  --success: #3f6212; --warning: #a16207; --danger: #9f1239; --border: #f1e3cf;
+}
+[data-theme="forest"] {
+  --bg: #f3f8f4; --surface: #ffffff; --text: #0f2a1a; --text-muted: #44624f;
+  --primary: #166534; --on-primary: #ffffff; --accent: #0f766e;
+  --success: #15803d; --warning: #a16207; --danger: #b91c1c; --border: #d7e8dc;
+}
+[data-theme="ocean"] {
+  --bg: #f0fbfc; --surface: #ffffff; --text: #083344; --text-muted: #36687a;
+  --primary: #0e7490; --on-primary: #ffffff; --accent: #0284c7;
+  --success: #047857; --warning: #b45309; --danger: #be123c; --border: #cdeef3;
+}
+[data-theme="high_contrast"] {
+  --bg: #000000; --surface: #000000; --text: #ffffff; --text-muted: #ffff00;
+  --primary: #ffff00; --on-primary: #000000; --accent: #00ffff;
+  --success: #00ff00; --warning: #ffff00; --danger: #ff6b6b; --border: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
+    --bg: #0b1120; --surface: #111827; --text: #e5e7eb; --text-muted: #9ca3af;
+    --primary: #2dd4bf; --on-primary: #042f2e; --accent: #38bdf8;
+    --success: #4ade80; --warning: #fbbf24; --danger: #f87171; --border: #1f2937;
+  }
+}

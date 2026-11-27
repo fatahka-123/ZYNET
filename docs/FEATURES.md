@@ -1,0 +1,97 @@
+# Zynet feature checklist
+
+Every idea from the original plan, the innovation list and later requests, and where it lives.
+**Built** = working code with tests. **Needs setup** = code is done; needs accounts, keys or hardware you provide.
+**Next** = designed and scaffolded, finished in a later milestone.
+
+## Payments and billing
+| Feature | Status | Where |
+|---|---|---|
+| M-Pesa STK Push with server-side confirmation | Built, needs Daraja keys | `backend/apps/payments` |
+| M-Pesa Paybill (C2B) with account-number validation | Built, needs Daraja keys | `payments/views.py` |
+| Bank payments auto-identified (bank app → Paybill, bank webhooks, CSV statements) | Built | `payments/matching.py` |
+| Card / gateway payments (Paystack-style webhook) | Built, needs gateway account | `payments/views.py` |
+| Agent cash payments | Built | `apps/agents` |
+| Matching engine: request, account number, phone, learned family phones and bank names, unmatched queue | Built | `payments/matching.py` |
+| Duplicate-proof payments (each provider transaction once) | Built | `Payment` unique constraint |
+| Automatic activation on payment | Built | `billing/services.py` |
+| Wallet, overpayment credit, prepay several months, auto-renew | Built | `customers`, `billing` |
+| Reminders 2 days before and on billing day (SMS, WhatsApp, push, quiet hours, once per cycle) | Built | `notifications/services.py` |
+| Prorated smart upgrades, live speed change (CoA) | Built | `billing/services.py` |
+| Downgrades at renewal | Built | `billing/services.py` |
+| Daily / weekly / monthly plans | Built | `plans` |
+| Borrow-a-day credit, auto-repaid | Built | `billing/services.py` |
+| Pay for someone / diaspora / split bill | Built | `/pay`, `api/pay-for/` |
+| Pause subscription (14 days a year) | Built | `billing/services.py` |
+| Coupons: percent, fixed, free hours, limits, first-payment-only | Built | `apps/hotspot` |
+| Referral rewards (both sides, once) | Built | `billing/services.py` |
+| Equipment on instalments | Next | Device model ready; billing schedule in a later milestone |
+| Receipts (printable / PDF) | Built | `/app/receipts` |
+| STK reconciliation for missing callbacks | Built | `payments/tasks.py` |
+
+## Hotspots
+| Feature | Status | Where |
+|---|---|---|
+| Captive portal: pick package, pay by STK, auto-login | Built, needs router | `/hotspot`, `network/mikrotik/hotspot/login.html` |
+| Voucher codes (hashed, single-use, throttled against guessing) | Built | `hotspot/models.py` |
+| Paybill account `HOTSPOT` | Built | `payments/matching.py` |
+| Agent-sold and printable batch vouchers | Built | `/agent`, `/admin/catalogue` |
+| Free roaming for home subscribers | Built | `api/hotspot/roaming/` |
+
+## Network (CCR2004-1G-12S+2XS)
+| Feature | Status | Where |
+|---|---|---|
+| RouterOS v7 config: WAN, VLANs, PPPoE, hotspot, RADIUS, CoA, firewall, WireGuard, backups | Built, test on your router | `network/mikrotik/` |
+| FreeRADIUS + PostgreSQL | Built, needs server | `network/freeradius/` |
+| Speed per customer from RADIUS, live changes | Built | `network/radius.py` |
+| Second Starlink failover | Built (config, disabled by default) | `.rsc` |
+| Safe browsing (family DNS) for any router | Built | address list + DNS redirect |
+| Off-peak speed boost 1am to 6am | Built | `billing/services.py` + Celery |
+| Router heartbeat, automatic outage detection and recovery | Built | `network/services.py`, `zynet-heartbeat.rsc` |
+| Outage credits added automatically | Built | `resolve_incident` |
+| Public status page | Built | `/status` |
+| Network Doctor (one-tap diagnosis, auto ticket) | Built | `/app/doctor` |
+| Coverage checker | Built (distance-based) | `/coverage` · line-of-sight with elevation data: Next |
+| Capacity planner | Built | `/admin/analytics` |
+| Power-aware sites (battery/solar) | Built (via heartbeat and site checks) | `network/services.py` |
+| Usage from RADIUS accounting | Built, needs RADIUS | `import_usage_from_radacct` |
+| Managed home Wi-Fi (TR-069 / GenieACS) | Built, needs GenieACS + managed routers | `operations/acs.py`, `/app/family` |
+| Local caching server, neighbour relay rewards, multi-satellite upstream | Next | network expansion phase |
+
+## Apps and experience
+| Feature | Status | Where |
+|---|---|---|
+| Public website (home, plans, coverage, join, status, hotspots, business, help, pay for someone) | Built | `frontend/app/(site)` |
+| Customer app (PWA, installable, offline page, push) | Built | `frontend/app/app` |
+| Admin dashboard (overview, customers, payments, support, network, jobs, catalogue, agents, analytics, audit) | Built | `frontend/app/admin` |
+| Technician app (jobs, alignment meter, QR scanning, completion with photos, site checks) | Built | `frontend/app/tech` |
+| Agent app (sell vouchers, renew for cash, register customers, commissions) | Built | `frontend/app/agent` |
+| 7 colour themes + auto dark mode, saved per user | Built | `globals.css`, `/app/settings` |
+| English and Kiswahili | Built (key screens) | `lib/i18n.tsx` |
+| Photo complaints (validated, metadata stripped, private) | Built | `support` |
+| AI assistant "Zyra" (Claude with safe tools; offline rules engine fallback) | Built, add `ANTHROPIC_API_KEY` for full AI | `apps/assistant` |
+| AI summary of complaint photos | Built, needs API key + Celery | `assistant/engine.py` |
+| USSD menu | Built, needs Africa's Talking USSD code | `channels/views.py` |
+| WhatsApp assistant | Built, needs WhatsApp Business API | `channels/views.py` |
+| SMS OTP sign-in and password reset | Built | `customers/views.py` |
+| Privacy centre (consents, data download, deletion request) | Built | `/app/settings` |
+| Churn prediction | Built (rule-based scores) | `/admin/analytics` |
+| Multi-tenant field (for licensing to other ISPs) | Started (`tenant` on customers) | full tenant isolation: Next |
+| Native Android / iOS apps, passkeys, digital twin, AI forecasting, community voting, green dashboard | Future | roadmap |
+
+## Security
+| Control | Status |
+|---|---|
+| Argon2 passwords, strong-password rules, SMS OTP with attempt limits | Built |
+| Role-based access (owner, admin, support, finance, technician, agent, customer), customers see only their own data | Built + tested |
+| Rate limits on login, payments, vouchers, AI chat | Built + tested |
+| Signed webhooks (bank HMAC-SHA256, card HMAC-SHA512, WhatsApp), secret M-Pesa callback paths + IP allow-list | Built + tested |
+| Raw callback log, append-only audit log | Built |
+| Photo upload hardening | Built + tested |
+| CSP, HSTS, secure cookies, no-framing, nosniff (API and website) | Built |
+| Router: management only over VLAN/WireGuard, customer isolation, services locked down | Built (config) |
+| CI: tests, Django deploy check, Bandit security scan, frontend build on every push | Built |
+| External penetration test before launch | To do before taking real money |
+
+No system can honestly be called "uncrackable". This is defence in depth: many independent layers, so one
+mistake doesn't expose everything, plus logs to detect and recover fast.

@@ -1,0 +1,18 @@
+{
+  "name": "Zynet",
+  "short_name": "Zynet",
+  "description": "Beyond Connection. Pay, manage and get help with your Zynet internet.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B2350",
+  "theme_color": "#0B2350",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Pay", "url": "/app/pay" },
+    { "name": "Diagnose my internet", "url": "/app/doctor" },
+    { "name": "Chat with Zyra", "url": "/app/chat" }
+  ]
+}

@@ -1,0 +1,16 @@
+# secrets: never commit
+.env
+*.env
+!.env.example
+# python
+__pycache__/
+*.pyc
+backend/db.sqlite3
+backend/private_media/
+backend/staticfiles/
+# node
+frontend/node_modules/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
+# os
+.DS_Store

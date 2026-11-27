@@ -1,0 +1,12 @@
+"use client";
+import StaffShell from "@/components/StaffShell";
+
+const links: [string, string][] = [
+  ["/admin", "Overview"], ["/admin/customers", "Customers"], ["/admin/payments", "Payments"], ["/admin/tickets", "Support"],
+  ["/admin/network", "Network & outages"], ["/admin/jobs", "Field jobs"], ["/admin/catalogue", "Plans, coupons, vouchers"],
+  ["/admin/agents", "Agents"], ["/admin/analytics", "Analytics"], ["/admin/audit", "Audit log"],
+];
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <StaffShell links={links} roles={["admin", "support", "finance"]}>{children}</StaffShell>;
+}

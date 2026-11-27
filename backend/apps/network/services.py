@@ -1,0 +1,255 @@
+"""
+Network intelligence: coverage checks, outage detection and credits, Network Doctor, status page, usage.
+"""
+import math
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import connections, transaction
+from django.utils import timezone
+
+from apps.audit.models import audit
+from apps.notifications.services import notify
+
+from .models import Incident, Site, UsageRecord
+
+HEARTBEAT_TIMEOUT = timedelta(minutes=5)
+OUTAGE_CREDIT_MIN_MINUTES = 60
+
+
+# ---------- Coverage ----------
+
+def haversine_km(lat1, lng1, lat2, lng2):
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def coverage_check(lat, lng):
+    """
+    Distance-based check against each tower's coverage radius. (Line-of-sight with elevation data
+    is the Phase 2 upgrade; the answer format stays the same.)
+    """
+    best = None
+    for site in Site.objects.filter(kind__in=["core", "tower"], latitude__isnull=False):
+        d = haversine_km(float(lat), float(lng), float(site.latitude), float(site.longitude))
+        if best is None or d < best[1]:
+            best = (site, d)
+    if not best:
+        return {"covered": False, "message": "We're not live in your area yet. Pre-register and we'll build where demand is."}
+    site, d = best
+    covered = d <= float(site.coverage_radius_km)
+    quality = "excellent" if d < float(site.coverage_radius_km) * 0.5 else "good"
+    return {
+        "covered": covered,
+        "nearest_site": site.name,
+        "distance_km": round(d, 2),
+        "expected_quality": quality if covered else None,
+        "message": (f"Great news! You're {d:.1f} km from our {site.name} tower. Expected signal: {quality}."
+                    if covered else f"You're {d:.1f} km from our nearest tower, just outside coverage. Pre-register to bring Zynet to you."),
+    }
+
+
+# ---------- Outages ----------
+
+def affected_customers(sites):
+    from apps.customers.models import Customer
+
+    return Customer.objects.filter(site__in=sites)
+
+
+@transaction.atomic
+def open_incident(sites, title, note="", auto=False, now=None):
+    now = now or timezone.now()
+    existing = Incident.objects.filter(status=Incident.Status.OPEN, sites__in=sites).first()
+    if existing:
+        return existing
+    inc = Incident.objects.create(title=title, public_note=note, started_at=now, auto_detected=auto)
+    inc.sites.set(sites)
+    audit("incident.opened", f"incident:{inc.pk}", {"sites": [s.name for s in sites], "auto": auto})
+    for c in affected_customers(sites):
+        notify(c, "outage", f"Zynet: we know about an outage in your area ({title}). Our team is on it. "
+                            f"Any downtime over an hour is credited back automatically.", dedupe_key=f"inc:{inc.pk}")
+    return inc
+
+
+@transaction.atomic
+def resolve_incident(incident, now=None):
+    """Close the incident and give affected customers their time back (rounded up to whole hours)."""
+    from apps.billing.models import Subscription
+    from apps.billing.services import sync_radius
+
+    now = now or timezone.now()
+    if incident.status == Incident.Status.RESOLVED:
+        return incident
+    incident.status, incident.resolved_at = Incident.Status.RESOLVED, now
+    minutes = (now - incident.started_at).total_seconds() / 60
+    hours = math.ceil(minutes / 60) if minutes >= OUTAGE_CREDIT_MIN_MINUTES else 0
+    incident.credited_hours = hours
+    incident.save()
+    sites = list(incident.sites.all())
+    for c in affected_customers(sites):
+        sub = Subscription.objects.filter(customer=c, status=Subscription.Status.ACTIVE).first()
+        if sub and hours:
+            sub.expires_at += timedelta(hours=hours)
+            sub.save(update_fields=["expires_at", "updated_at"])
+            sync_radius(sub)
+        msg = "Zynet: service is restored in your area. Thank you for your patience."
+        if sub and hours:
+            msg += f" We've added {hours} free hour{'s' if hours > 1 else ''} to your plan."
+        notify(c, "outage_resolved", msg, dedupe_key=f"inc-res:{incident.pk}")
+    audit("incident.resolved", f"incident:{incident.pk}", {"credited_hours": hours})
+    return incident
+
+
+def record_heartbeat(site, stats, now=None):
+    """Routers report in every minute (RouterOS scheduler + /tool fetch)."""
+    now = now or timezone.now()
+    was_offline = not site.is_online
+    site.is_online, site.last_seen = True, now
+    allowed = {"latency_ms", "obstruction_pct", "downlink_mbps", "uplink_mbps", "packet_loss_pct", "load_mbps",
+               "battery_percent", "power_source", "uptime"}
+    clean = {k: v for k, v in (stats or {}).items() if k in allowed}
+    site.starlink_stats = {**site.starlink_stats, **clean}
+    if "load_mbps" in clean:
+        site.current_load_mbps = int(float(clean["load_mbps"]))
+    if "battery_percent" in clean:
+        site.battery_percent = int(float(clean["battery_percent"]))
+    if "power_source" in clean:
+        site.power_source = str(clean["power_source"])[:20]
+    site.save()
+    if was_offline:
+        for inc in Incident.objects.filter(status=Incident.Status.OPEN, auto_detected=True, sites=site):
+            resolve_incident(inc, now)
+    if site.battery_percent is not None and site.battery_percent < 25 and site.power_source == "battery":
+        audit("site.low_battery", site.name, {"battery": site.battery_percent})
+    return site
+
+
+def detect_offline_sites(now=None):
+    """Runs every minute: a site silent for 5 minutes gets an automatic incident."""
+    now = now or timezone.now()
+    n = 0
+    for site in Site.objects.filter(is_online=True, last_seen__lt=now - HEARTBEAT_TIMEOUT):
+        site.is_online = False
+        site.save(update_fields=["is_online"])
+        open_incident([site], f"{site.name} is offline", auto=True, now=now)
+        n += 1
+    return n
+
+
+# ---------- Network Doctor ----------
+
+def diagnose(customer, now=None):
+    """
+    One-tap health report. Each check returns ok / warn / fail and a plain sentence.
+    If the fault is on Zynet's side, a support ticket is opened automatically.
+    """
+    from apps.billing.models import Subscription
+    from apps.support.models import Ticket
+
+    now = now or timezone.now()
+    checks = []
+    sub = Subscription.objects.filter(customer=customer).select_related("plan").first()
+
+    if not sub or sub.status in (Subscription.Status.PENDING,):
+        checks.append(("account", "fail", "You don't have an active plan yet. Choose a plan to get connected."))
+    elif sub.status == Subscription.Status.PAUSED:
+        checks.append(("account", "warn", "Your plan is paused. Resume it to get back online."))
+    elif sub.status in (Subscription.Status.EXPIRED, Subscription.Status.SUSPENDED):
+        checks.append(("account", "fail", "Your plan has expired. Renew to reconnect instantly."))
+    elif sub.status == Subscription.Status.GRACE:
+        checks.append(("account", "warn", "Your plan expired; you're in a short grace period. Renew soon."))
+    else:
+        checks.append(("account", "ok", f"Plan active ({sub.plan.download_mbps} Mbps) until {timezone.localtime(sub.expires_at):%a %d %b %H:%M}."))
+
+    site = customer.site
+    our_fault = False
+    if site is None:
+        checks.append(("tower", "warn", "Your connection isn't linked to a tower yet; a technician will confirm it."))
+    else:
+        if not site.is_online:
+            checks.append(("tower", "fail", f"The {site.name} tower serving you is offline. Our team has been alerted."))
+            our_fault = True
+        elif site.load_percent >= 85:
+            checks.append(("tower", "warn", f"The {site.name} tower is busy right now ({site.load_percent}% load). Speeds may dip at peak time."))
+        else:
+            checks.append(("tower", "ok", f"The {site.name} tower is healthy ({site.load_percent}% load)."))
+        stats = site.starlink_stats or {}
+        latency, loss = stats.get("latency_ms"), stats.get("packet_loss_pct")
+        if latency is not None:
+            bad = float(latency) > 120 or float(loss or 0) > 2
+            checks.append(("starlink", "warn" if bad else "ok",
+                           f"Satellite link: {latency} ms latency, {loss or 0}% packet loss."
+                           + (" This is higher than normal; we're watching it." if bad else "")))
+        if Incident.objects.filter(status=Incident.Status.OPEN, sites=site).exists():
+            checks.append(("incident", "fail", "There is an ongoing outage in your area. You'll get an SMS when it's fixed, plus credit for downtime."))
+            our_fault = True
+
+    if all(c[1] == "ok" for c in checks):
+        verdict = ("Everything on Zynet's side looks good. If it's still slow, restart your router "
+                   "and check how many devices are connected.")
+    elif our_fault:
+        verdict = "The problem is on our side, not yours. We've opened a ticket and will keep you updated."
+    else:
+        verdict = "We found something that needs your attention; see the red or amber items."
+
+    ticket_id = None
+    if our_fault:
+        t = Ticket.objects.filter(customer=customer, category="no_internet", status__in=["open", "in_progress"]).first()
+        if not t:
+            t = Ticket.objects.create(customer=customer, category="no_internet", priority="high",
+                                      description="Opened automatically by Network Doctor.",
+                                      diagnosis={"checks": checks})
+        ticket_id = t.pk
+    return {"checked_at": now, "checks": [{"name": n, "status": s, "message": m} for n, s, m in checks],
+            "verdict": verdict, "ticket_id": ticket_id}
+
+
+# ---------- Status page ----------
+
+def public_status():
+    sites = Site.objects.filter(is_public=True)
+    incidents = Incident.objects.exclude(status=Incident.Status.RESOLVED).prefetch_related("sites")[:20]
+    recent = Incident.objects.filter(status=Incident.Status.RESOLVED,
+                                     resolved_at__gte=timezone.now() - timedelta(days=7)).prefetch_related("sites")[:20]
+
+    def inc(i):
+        return {"id": i.pk, "title": i.title, "note": i.public_note, "status": i.status, "severity": i.severity,
+                "started_at": i.started_at, "resolved_at": i.resolved_at, "areas": [s.name for s in i.sites.all()],
+                "credited_hours": i.credited_hours}
+
+    all_ok = all(s.is_online for s in sites) and not incidents
+    return {
+        "overall": "operational" if all_ok else "degraded",
+        "areas": [{"name": s.name, "kind": s.kind, "online": s.is_online, "load_percent": s.load_percent} for s in sites],
+        "incidents": [inc(i) for i in incidents],
+        "recent": [inc(i) for i in recent],
+    }
+
+
+# ---------- Usage ----------
+
+def import_usage_from_radacct(day=None):
+    """Aggregate FreeRADIUS accounting (radacct) into daily usage per customer."""
+    from apps.billing.models import Subscription
+
+    if "radius" not in settings.DATABASES:
+        return 0
+    day = day or timezone.localdate()
+    with connections["radius"].cursor() as cur:
+        cur.execute(
+            "SELECT username, COALESCE(SUM(acctoutputoctets),0), COALESCE(SUM(acctinputoctets),0) FROM radacct "
+            "WHERE DATE(acctstarttime) = %s GROUP BY username", [day])
+        rows = cur.fetchall()
+    subs = {s.pppoe_username: s.customer_id for s in Subscription.objects.all()}
+    n = 0
+    for username, down, up in rows:
+        if username in subs:
+            UsageRecord.objects.update_or_create(
+                customer_id=subs[username], date=day,
+                defaults={"download_mb": int(down) // 1_048_576, "upload_mb": int(up) // 1_048_576})
+            n += 1
+    return n

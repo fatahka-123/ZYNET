@@ -1,0 +1,298 @@
+import hashlib
+import hmac
+import json
+from datetime import timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.agents.models import Agent
+from apps.billing.models import Loan, Subscription
+from apps.billing.services import (borrow_a_day, expire_subscriptions, get_or_create_subscription, offpeak_boost,
+                                   pause_subscription, purchase_period, resume_subscription)
+from apps.customers.models import Customer
+from apps.hotspot.models import Voucher
+from apps.network.models import Incident, RadiusAction, Site
+from apps.network.services import coverage_check, detect_offline_sites, diagnose, open_incident, resolve_incident
+from apps.notifications.models import Notification
+from apps.operations.models import Device, InstallationJob
+from apps.payments.matching import ingest_payment
+from apps.support.models import Ticket
+
+from .helpers import make_customer, make_plan
+
+
+class BorrowPauseReferralTests(TestCase):
+    def setUp(self):
+        self.plan = make_plan()
+        self.c = make_customer(wallet=3000)
+
+    def test_borrow_a_day_needs_history_then_repays_from_next_payment(self):
+        purchase_period(self.c, self.plan)
+        sub = Subscription.objects.get(customer=self.c)
+        with self.assertRaises(ValueError):  # only one paid period so far
+            borrow_a_day(self.c, now=sub.expires_at - timedelta(hours=2))
+        purchase_period(self.c, self.plan)
+        sub.refresh_from_db()
+        loan = borrow_a_day(self.c, now=sub.expires_at - timedelta(hours=2))
+        self.assertEqual(loan.amount, Decimal("50"))  # 1500 / 30 days
+        with self.assertRaises(ValueError):  # one loan at a time
+            borrow_a_day(self.c, now=sub.expires_at)
+        ingest_payment("mpesa_c2b", "LN1", "100", reference=self.c.account_number)
+        loan.refresh_from_db()
+        self.assertEqual(loan.status, "repaid")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.wallet_balance, Decimal("50"))
+
+    def test_pause_keeps_days_and_resume_restores(self):
+        now = timezone.now()
+        sub = purchase_period(self.c, self.plan, now=now)
+        left = sub.expires_at - now
+        pause_subscription(self.c, 7, now=now)
+        sub.refresh_from_db()
+        self.assertEqual(sub.status, "paused")
+        self.assertTrue(RadiusAction.objects.filter(action="disable").exists())
+        later = now + timedelta(days=3)
+        resume_subscription(self.c, now=later)
+        sub.refresh_from_db()
+        self.assertEqual(sub.status, "active")
+        self.assertAlmostEqual((sub.expires_at - later).total_seconds(), left.total_seconds(), delta=2)
+        with self.assertRaises(ValueError):
+            pause_subscription(self.c, 10, now=later)  # 7 + 10 > 14 days a year
+
+    def test_payment_while_paused_waits_in_wallet(self):
+        purchase_period(self.c, self.plan)
+        pause_subscription(self.c, 3)
+        ingest_payment("mpesa_c2b", "PZ1", "1500", reference=self.c.account_number)
+        self.assertEqual(Subscription.objects.get(customer=self.c).status, "paused")
+
+    def test_referral_rewards_both_once(self):
+        friend = make_customer(phone="0722333444", name="Akinyi Odhiambo")
+        friend.referred_by = self.c
+        friend.save()
+        get_or_create_subscription(friend, self.plan)
+        ingest_payment("mpesa_c2b", "RF1", "1400", reference=friend.account_number)
+        self.c.refresh_from_db()
+        friend.refresh_from_db()
+        self.assertEqual(self.c.wallet_balance, Decimal("3200"))
+        self.assertEqual(Subscription.objects.get(customer=friend).status, "active")  # 1400 + 100 welcome
+        ingest_payment("mpesa_c2b", "RF2", "1500", reference=friend.account_number)
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.wallet_balance, Decimal("3200"))
+
+    def test_offpeak_boost_doubles_then_restores(self):
+        purchase_period(self.c, self.plan)
+        offpeak_boost(True)
+        self.assertTrue(RadiusAction.objects.filter(action="coa", payload__rate_limit="6M/20M").exists())
+        offpeak_boost(False)
+        self.assertTrue(RadiusAction.objects.filter(action="coa", payload__rate_limit="3M/10M").exists())
+
+    def test_safe_browsing_sends_address_list(self):
+        api = APIClient()
+        api.force_authenticate(self.c.user)
+        purchase_period(self.c, self.plan)
+        api.patch("/api/me/", {"safe_browsing": True}, format="json")
+        self.assertTrue(RadiusAction.objects.filter(payload__address_list="safe-browsing").exists())
+
+
+class NetworkTests(TestCase):
+    def setUp(self):
+        self.plan = make_plan()
+        self.site = Site.objects.create(name="Kitengela Tower", kind="tower", latitude=-1.4740, longitude=36.9600,
+                                        coverage_radius_km=3, last_seen=timezone.now())
+        self.c = make_customer(wallet=1500)
+        self.c.site = self.site
+        self.c.save()
+        self.sub = purchase_period(self.c, self.plan)
+
+    def test_coverage(self):
+        self.assertTrue(coverage_check(-1.4800, 36.9650)["covered"])
+        self.assertFalse(coverage_check(-1.2921, 36.8219)["covered"])  # Nairobi CBD, ~22 km away
+
+    def test_outage_credit_and_notifications(self):
+        start = timezone.now() - timedelta(hours=2, minutes=10)
+        inc = open_incident([self.site], "Fibre cut", now=start)
+        before = Subscription.objects.get(pk=self.sub.pk).expires_at
+        resolve_incident(inc)
+        after = Subscription.objects.get(pk=self.sub.pk).expires_at
+        self.assertEqual(after - before, timedelta(hours=3))
+        self.assertTrue(Notification.objects.filter(kind="outage").exists())
+        self.assertTrue(Notification.objects.filter(kind="outage_resolved", body__contains="3 free hours").exists())
+
+    def test_silent_site_auto_incident_and_heartbeat_resolves(self):
+        Site.objects.filter(pk=self.site.pk).update(last_seen=timezone.now() - timedelta(minutes=10))
+        self.assertEqual(detect_offline_sites(), 1)
+        self.assertTrue(Incident.objects.filter(auto_detected=True, status="open").exists())
+        d = diagnose(self.c)
+        self.assertIsNotNone(d["ticket_id"])
+        api = APIClient()
+        self.assertEqual(api.post("/api/network/heartbeat/", {"latency_ms": 45}, format="json",
+                                  HTTP_X_SITE_TOKEN="wrong").status_code, 403)
+        r = api.post("/api/network/heartbeat/", {"latency_ms": 45, "load_mbps": 80}, format="json",
+                     HTTP_X_SITE_TOKEN=self.site.heartbeat_token)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Incident.objects.get().status, "resolved")
+
+    def test_doctor_all_good(self):
+        api = APIClient()
+        api.force_authenticate(self.c.user)
+        d = api.post("/api/doctor/").json()
+        self.assertTrue(all(c["status"] == "ok" for c in d["checks"]))
+        self.assertIsNone(d["ticket_id"])
+
+    def test_status_page_public(self):
+        r = APIClient().get("/api/status/").json()
+        self.assertEqual(r["overall"], "operational")
+
+
+@override_settings(MPESA={**__import__("django.conf").conf.settings.MPESA, "CALLBACK_TOKEN": "t", "ALLOWED_IPS": []})
+class AssistantChannelTests(TestCase):
+    def setUp(self):
+        self.plan = make_plan()
+        make_plan("hs-1d", 50, duration="day", hotspot=True)
+        self.c = make_customer(wallet=1500)
+        purchase_period(self.c, self.plan)
+
+    def test_assistant_rules_engine_english_and_swahili(self):
+        api = APIClient()
+        api.force_authenticate(self.c.user)
+        r = api.post("/api/assistant/", {"message": "How do I pay?"}, format="json").json()
+        self.assertIn(self.c.account_number, r["reply"])
+        self.assertEqual(r["actions"][0]["action"], "pay")
+        r = api.post("/api/assistant/", {"message": "habari, net iko polepole"}, format="json").json()
+        self.assertEqual(r["actions"][0]["action"], "open_doctor")
+        r = api.post("/api/assistant/", {"message": "I want to talk to a person"}, format="json").json()
+        self.assertTrue(Ticket.objects.filter(customer=self.c).exists())
+        self.assertEqual(len(api.get("/api/assistant/").json()), 6)
+
+    def test_ussd_menu_balance_and_fault(self):
+        api = APIClient()
+        r = api.post("/api/channels/ussd/", {"sessionId": "1", "phoneNumber": "+254712345678", "text": ""})
+        self.assertTrue(r.content.decode().startswith("CON"))
+        r = api.post("/api/channels/ussd/", {"sessionId": "1", "phoneNumber": "+254712345678", "text": "1"})
+        self.assertIn("Basic-Month", r.content.decode())
+        r = api.post("/api/channels/ussd/", {"sessionId": "1", "phoneNumber": "+254712345678", "text": "4*2"})
+        self.assertIn("Ticket #", r.content.decode())
+
+    @patch("apps.payments.services.DarajaClient")
+    def test_ussd_hotspot_for_unregistered_number(self, daraja):
+        daraja.return_value.stk_push.return_value = "ws_U1"
+        r = APIClient().post("/api/channels/ussd/", {"sessionId": "2", "phoneNumber": "+254700111222", "text": "3*1"})
+        self.assertIn("M-Pesa PIN", r.content.decode())
+
+    @patch.dict("os.environ", {"WHATSAPP_APP_SECRET": "wa-secret"})
+    def test_whatsapp_signature_required(self):
+        body = json.dumps({"entry": [{"changes": [{"value": {"messages": [{"from": "254712345678", "text": {"body": "balance"}}]}}]}]}).encode()
+        api = APIClient()
+        self.assertEqual(api.post("/api/channels/whatsapp/", body, content_type="application/json",
+                                  HTTP_X_HUB_SIGNATURE_256="sha256=bad").status_code, 401)
+        sig = "sha256=" + hmac.new(b"wa-secret", body, hashlib.sha256).hexdigest()
+        self.assertEqual(api.post("/api/channels/whatsapp/", body, content_type="application/json",
+                                  HTTP_X_HUB_SIGNATURE_256=sig).status_code, 200)
+
+    def test_otp_login_and_set_password(self):
+        cache.clear()
+        api = APIClient()
+        with patch("apps.notifications.backends.ConsoleBackend.send") as send:
+            api.post("/api/auth/otp/request/", {"phone": "0712345678"}, format="json")
+            code = send.call_args[0][1].split()[4].rstrip(".")
+        self.assertEqual(api.post("/api/auth/otp/verify/", {"phone": "0712345678", "code": "000000"}, format="json").status_code, 400)
+        r = api.post("/api/auth/otp/verify/", {"phone": "0712345678", "code": code, "new_password": "Kilimanjaro-2026"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(api.post("/api/auth/login/", {"phone": "0712345678", "password": "Kilimanjaro-2026"}, format="json").json()["token"])
+
+    @patch("apps.payments.services.DarajaClient")
+    def test_pay_for_someone(self, daraja):
+        daraja.return_value.stk_push.return_value = "ws_PF"
+        api = APIClient()
+        look = api.get(f"/api/account-lookup/?account={self.c.account_number}").json()
+        self.assertEqual(look["name"], "J**e")
+        r = api.post("/api/pay-for/", {"account_number": self.c.account_number, "phone": "0799000111", "amount": 500}, format="json")
+        self.assertEqual(r.status_code, 202)
+
+
+class OpsAgentStaffTests(TestCase):
+    def setUp(self):
+        self.plan = make_plan()
+        self.hs = make_plan("hs-1d", 50, duration="day", hotspot=True)
+        self.site = Site.objects.create(name="Core", kind="core")
+        self.c = make_customer(wallet=1500)
+        self.tech = User.objects.create_user(username="tech1", password="x" * 12, role="technician")
+
+    def test_technician_completes_install_and_internet_switches_on(self):
+        Device.objects.create(serial="CPE-001", kind="cpe")
+        job = InstallationJob.objects.create(customer=self.c, technician=self.tech, plan=self.plan, site=self.site, status="assigned")
+        api = APIClient()
+        api.force_authenticate(self.tech)
+        self.assertEqual(len(api.get("/api/tech/jobs/").json()), 1)
+        bad = api.post(f"/api/tech/jobs/{job.pk}/complete/", {"cpe_serial": "NOPE"}, format="multipart")
+        self.assertEqual(bad.status_code, 400)
+        r = api.post(f"/api/tech/jobs/{job.pk}/complete/", {"cpe_serial": "CPE-001", "signal_dbm": "-58"}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(Device.objects.get(serial="CPE-001").customer, self.c)
+        self.assertEqual(Subscription.objects.get(customer=self.c).status, "active")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.site, self.site)
+
+    def test_technicians_only_see_their_jobs(self):
+        other = User.objects.create_user(username="tech2", password="x" * 12, role="technician")
+        job = InstallationJob.objects.create(customer=self.c, technician=other)
+        api = APIClient()
+        api.force_authenticate(self.tech)
+        self.assertEqual(api.get(f"/api/tech/jobs/{job.pk}/").status_code, 404)
+
+    def test_agent_float_commission_voucher_and_renewal(self):
+        u = User.objects.create_user(username="agent1", password="x" * 12, role="agent")
+        agent = Agent.objects.create(user=u, business_name="Mama Njeri Shop", float_balance=Decimal("1000"))
+        api = APIClient()
+        api.force_authenticate(u)
+        r = api.post("/api/agent/sell-voucher/", {"plan": "hs-1d"}, format="json").json()
+        self.assertEqual(len(r["code"]), 10)
+        self.assertEqual(Decimal(str(r["commission"])), Decimal("2.50"))
+        get_or_create_subscription(self.c, self.plan)
+        self.c.wallet_balance = 0
+        self.c.save()
+        r = api.post("/api/agent/renew/", {"account_number": self.c.account_number, "amount": 1500}, format="json")
+        self.assertEqual(r.status_code, 400)  # 1425 float needed, 952.50 left
+        agent.float_balance = Decimal("5000")
+        agent.save()
+        r = api.post("/api/agent/renew/", {"account_number": self.c.account_number, "amount": 1500}, format="json")
+        self.assertEqual(r.json()["status"], "processed")
+        self.assertEqual(Subscription.objects.get(customer=self.c).status, "active")
+
+    def test_staff_roles(self):
+        support = User.objects.create_user(username="sup", password="x" * 12, role="support")
+        api = APIClient()
+        api.force_authenticate(support)
+        self.assertEqual(api.get("/api/staff/dashboard/").status_code, 200)
+        self.assertEqual(api.post(f"/api/staff/customers/{self.c.pk}/credit/", {"amount": 100, "reason": "x"}).status_code, 403)
+        self.assertEqual(api.get("/api/staff/audit/").status_code, 403)
+        api.force_authenticate(self.c.user)
+        self.assertEqual(api.get("/api/staff/dashboard/").status_code, 403)
+        admin = User.objects.create_user(username="boss", password="x" * 12, role="owner")
+        api.force_authenticate(admin)
+        r = api.post(f"/api/staff/customers/{self.c.pk}/credit/", {"amount": 100, "reason": "goodwill"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        r = api.post("/api/staff/vouchers/batch/", {"plan": "hs-1d", "count": 3}, format="json")
+        self.assertEqual(r.content.decode().count("\n"), 4)
+        self.assertEqual(Voucher.objects.count(), 3)
+
+
+class RoamingTests(TestCase):
+    def test_subscriber_gets_one_free_roaming_code_per_day(self):
+        plan = make_plan()
+        make_plan("hs-1d", 50, duration="day", hotspot=True)
+        c = make_customer(wallet=1500)
+        api = APIClient()
+        api.force_authenticate(c.user)
+        self.assertEqual(api.post("/api/hotspot/roaming/").status_code, 400)
+        purchase_period(c, plan)
+        r = api.post("/api/hotspot/roaming/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()["code"]), 10)
+        self.assertEqual(api.post("/api/hotspot/roaming/").status_code, 409)
