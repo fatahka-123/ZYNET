@@ -46,7 +46,7 @@ export default function Login() {
           <label className="field"><span>{t("password")}</span><input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
           {err && <div className="alert bad" role="alert">{err}</div>}
           <button className="btn block" disabled={busy}>{t("signin")}</button>
-          <small>Forgot your password, or an agent registered you? Use an SMS code.</small>
+          <small><a href="/forgot">Forgot your password?</a> Reset it by SMS or email. An agent registered you? Use an SMS code.</small>
         </form>
       ) : (
         <form className="stack" onSubmit={withCode}>

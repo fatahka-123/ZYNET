@@ -62,7 +62,6 @@ def redeem_voucher(code, mac_address="", now=None):
     return voucher
 
 
-LOW_DATA_SHARE = 0.8          # warn at 80% used
 LOW_TIME = timedelta(minutes=15)
 
 
@@ -89,6 +88,9 @@ def apply_voucher_usage(voucher, used_mb, now=None):
     fields = ["used_mb", "last_usage_at"]
     limit = voucher.data_limit_mb
     left_time = voucher.expires_at - now if voucher.expires_at else None
+    from apps.staff.config import cfg
+
+    share = cfg().low_data_percent / 100
     if limit and voucher.used_mb >= limit:
         voucher.status = Voucher.Status.USED_UP
         fields.append("status")
@@ -98,11 +100,11 @@ def apply_voucher_usage(voucher, used_mb, now=None):
             _tell_buyer(voucher, f"Zynet Wi-Fi: your {voucher.plan.name} data is finished. "
                                  "Tap the Zynet Wi-Fi page or go to wifi.zynet.co.ke to buy another package.")
     elif not voucher.low_notified and (
-        (limit and voucher.used_mb >= limit * LOW_DATA_SHARE) or (left_time is not None and left_time <= LOW_TIME)
+        (limit and voucher.used_mb >= limit * share) or (left_time is not None and left_time <= LOW_TIME)
     ):
         voucher.low_notified = True
         fields.append("low_notified")
-        if limit and voucher.used_mb >= limit * LOW_DATA_SHARE:
+        if limit and voucher.used_mb >= limit * share:
             msg = f"Zynet Wi-Fi: only {mb(limit - voucher.used_mb)} left on your {voucher.plan.name} package."
         else:
             msg = f"Zynet Wi-Fi: your {voucher.plan.name} package ends in {int(left_time.total_seconds() // 60)} minutes."

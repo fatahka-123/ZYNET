@@ -123,7 +123,9 @@ class Tools:
 
 def _claude(customer, history, tools):
     key = os.environ.get("ANTHROPIC_API_KEY")
-    system = SYSTEM_PROMPT.format(paybill=settings.ISP["PAYBILL_NUMBER"], account=customer.account_number)
+    from apps.staff.config import cfg
+
+    system = SYSTEM_PROMPT.format(paybill=cfg().paybill_number, account=customer.account_number)
     messages = [{"role": m["role"], "content": m["content"]} for m in history]
     for _ in range(MAX_TOOL_ROUNDS):
         resp = requests.post(API_URL, timeout=60, headers={
@@ -164,9 +166,9 @@ def _rules(customer, text, tools):
         tools.suggest_action("pay", "Lipa sasa" if sw else "Pay now")
         if sw:
             return (f"Kifurushi chako ({status['plan']}) kinaisha {status['expires']}. Salio: KSh {status['wallet_ksh']:,.0f}. "
-                    f"Lipa kwa Paybill {settings.ISP['PAYBILL_NUMBER']}, akaunti {status['account_number']}, au bonyeza hapa chini.")
+                    f"Lipa kwa Paybill {__import__('apps.staff.config', fromlist=['cfg']).cfg().paybill_number}, akaunti {status['account_number']}, au bonyeza hapa chini.")
         return (f"Your {status['plan']} plan runs until {status['expires']}. Wallet: KSh {status['wallet_ksh']:,.0f}. "
-                f"Pay to Paybill {settings.ISP['PAYBILL_NUMBER']}, account {status['account_number']}, or tap below.")
+                f"Pay to Paybill {__import__('apps.staff.config', fromlist=['cfg']).cfg().paybill_number}, account {status['account_number']}, or tap below.")
     if any(w in t for w in ("upgrade", "faster", "plan", "package", "vifurushi", "kifurushi", "speed")):
         plans = ", ".join(f"{p['name']} {p['mbps']} Mbps KSh {p['price_ksh']:,.0f}" for p in tools.list_plans()[:6])
         return ("Vifurushi vyetu: " if sw else "Our plans: ") + plans + "."

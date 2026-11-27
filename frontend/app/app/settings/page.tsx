@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/MeContext";
+import PasswordReset from "@/components/PasswordReset";
 import { Spinner } from "@/components/ui";
 import { api, session } from "@/lib/api";
 import { dateTime } from "@/lib/format";
@@ -17,6 +18,9 @@ export default function Settings() {
   const [reason, setReason] = useState("");
   const [pauseReq, setPauseReq] = useState<any>(null);
   const [msg, setMsg] = useState("");
+  const [profile, setProfile] = useState<{ full_name: string; email: string } | null>(null);
+  const [profileMsg, setProfileMsg] = useState("");
+  useEffect(() => { if (me && !profile) setProfile({ full_name: me.full_name, email: me.email || "" }); }, [me, profile]);
   useEffect(() => { api("billing/pause/").then((r) => setPauseReq(r.request)).catch(() => {}); }, [me?.subscription?.status]);
   if (!me) return <Spinner />;
 
@@ -41,6 +45,11 @@ export default function Settings() {
     catch (e: any) { setMsg(e.message); }
   }
   async function resume() { try { await api("billing/resume/", { method: "POST" }); reload(); } catch (e: any) { setMsg(e.message); } }
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault(); setProfileMsg("");
+    try { await api("me/", { method: "PATCH", body: profile }); await reload(); setProfileMsg("Saved."); }
+    catch (e: any) { setProfileMsg(e.message); }
+  }
   async function exportData() {
     const data = await api("privacy/export/");
     const a = document.createElement("a");
@@ -55,6 +64,24 @@ export default function Settings() {
   return (
     <div className="stack" style={{ ["--gap" as any]: "1.25rem" }}>
       <h1 style={{ fontSize: "1.8rem" }}>{t("settings")}</h1>
+
+      <section className="panel stack">
+        <h3>Your details</h3>
+        {profile && (
+          <form className="stack" onSubmit={saveProfile}>
+            <label className="field"><span>Full name</span><input required maxLength={120} value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} /></label>
+            <label className="field"><span>Email (for receipts and password resets)</span><input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="you@example.com" /></label>
+            <p className="muted" style={{ margin: 0 }}>Phone: {me.phone}. Account number: {me.account_number}. To change your phone number, contact support.</p>
+            <div className="row"><button className="btn ghost">Save details</button>{profileMsg && <span className="muted" aria-live="polite">{profileMsg}</span>}</div>
+          </form>
+        )}
+      </section>
+
+      <section className="panel stack">
+        <h3>Password</h3>
+        <p className="muted" style={{ margin: 0 }}>We'll send a code to confirm it's you. Choose SMS or email.</p>
+        <PasswordReset identifier={me.phone} compact />
+      </section>
 
       <section className="panel stack">
         <h3>Colour theme</h3>

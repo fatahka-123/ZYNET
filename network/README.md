@@ -19,13 +19,37 @@ Starlink ──ether1──► CCR2004 ──sfp-sfpplus1 (VLAN trunk)──► 
 2. Create a WireGuard peer on the cloud server (10.255.0.2) and note its public key.
 3. In the admin dashboard, add a Site ("Core"), then copy its heartbeat token.
 4. Edit `mikrotik/zynet-ccr2004.rsc`: replace every `CHANGE_ME`.
-5. Set the token in `mikrotik/zynet-heartbeat.rsc` and upload it to Files. Reset the router (`no-defaults=yes`),
+5. Pick your port roles at the top of the Interfaces section (the defaults suit most starts). Set the token in `mikrotik/zynet-heartbeat.rsc` and upload it to Files. Reset the router (`no-defaults=yes`),
    upload and `/import` the main file. Upload `hotspot/login.html`, `status.html` and `alogin.html` to the
    router's `hotspot` folder.
 6. In the backend `.env`: `RADIUS_BACKEND=apps.network.radius.FreeRadiusSQLBackend`, `RADIUS_DB_*`,
    `RADIUS_NAS_HOST=10.255.0.1`, `RADIUS_NAS_SECRET=` the same secret.
 7. Test: register a customer, pay in the Daraja sandbox, put the PPPoE username/password from the app on a
    test router on VLAN 20. It should connect at the plan's speed; an upgrade changes speed live (CoA).
+
+## Connecting several routers to the CCR2004
+
+```
+                         ┌── sfp-sfpplus1 (TRUNK) ── Tower A router ── sector APs ── homes
+Starlink ── ether1 ──► CCR2004 ── sfp-sfpplus3 (TRUNK) ── Tower B router ── ...
+                         ├── sfp-sfpplus6..9 (PPPoE) ── any plain router / AP / unmanaged switch ── homes
+                         ├── sfp-sfpplus10 (HOTSPOT) ── hotspot AP
+                         └── sfp-sfpplus11 (MGMT) ── your laptop
+```
+
+- **TRUNK ports (sfp-sfpplus1, 3, 4, 5):** for MikroTik routers or managed switches. On each one, run
+  `mikrotik/zynet-downstream-router.rsc`. It carries home customers (VLAN 20), hotspot users (VLAN 30)
+  and management (VLAN 99) back to the core; it gets its own management IP automatically (10.99.0.x).
+- **PPPoE ports (6 to 9):** plug in any router, AP or unmanaged switch with no setup; customers behind it dial PPPoE.
+- **One brain:** every login, speed, data limit, payment and outage credit is handled by the core + RADIUS, so
+  adding a router never needs billing changes. Add each router as a Site in the admin dashboard and give it
+  the heartbeat script: then you see each tower online/offline, and an outage at one tower only notifies the
+  customers behind it.
+- **How many?** The core bridges VLANs in hardware; PPPoE and hotspot logins are handled by the CCR2004's
+  CPU, which comfortably serves the first several hundred subscribers. Beyond that, the next step is a
+  second core or a dedicated PPPoE concentrator; the platform already supports several routers asking RADIUS.
+- **Wireless sector APs:** set them to bridge mode (AP-bridge / station-bridge) so the customer CPE's PPPoE
+  passes straight through to the core.
 
 ## VLAN plan
 | VLAN | Use | Network |

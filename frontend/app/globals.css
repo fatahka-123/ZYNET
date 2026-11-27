@@ -273,3 +273,8 @@ input[type="range"] { accent-color: var(--accent); min-height: 32px; padding: 0;
 .voucher-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .voucher-card { border: 1.5px dashed #9cb6d6; border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; background: #fff; color: #0a1630; break-inside: avoid; }
 .poster { width: 100%; max-width: 520px; background: #070c18; color: #fff; border-radius: 26px; padding: 2rem; display: grid; justify-items: center; gap: 1rem; text-align: center; break-inside: avoid; }
+
+/* ---------- Choice chips (radio) ---------- */
+.choice { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.95rem; border-radius: 999px; border: 1.5px solid var(--line); cursor: pointer; font-weight: 600; background: var(--surface); }
+.choice input { width: 18px; min-height: 18px; accent-color: var(--accent); }
+.choice.on { border-color: var(--accent); }

@@ -49,6 +49,7 @@ Every idea from the original plan, the innovation list and later requests, and w
 | Feature | Status | Where |
 |---|---|---|
 | RouterOS v7 config: WAN, VLANs, PPPoE, hotspot, RADIUS, CoA, firewall, WireGuard, backups | Built, test on your router | `network/mikrotik/` |
+| Several routers on one CCR2004: 4 trunk ports, 4 plug-and-play PPPoE ports, hotspot and management ports; downstream router template | Built, test on your routers | `zynet-ccr2004.rsc`, `zynet-downstream-router.rsc` |
 | FreeRADIUS + PostgreSQL | Built, needs server | `network/freeradius/` |
 | Speed per customer from RADIUS, live changes | Built | `network/radius.py` |
 | Second Starlink failover | Built (config, disabled by default) | `.rsc` |
@@ -81,7 +82,9 @@ Every idea from the original plan, the innovation list and later requests, and w
 | AI summary of complaint photos | Built, needs API key + Celery | `assistant/engine.py` |
 | USSD menu | Built, needs Africa's Talking USSD code | `channels/views.py` |
 | WhatsApp assistant | Built, needs WhatsApp Business API | `channels/views.py` |
-| SMS OTP sign-in and password reset | Built | `customers/views.py` |
+| SMS OTP sign-in | Built | `customers/views.py` |
+| Password reset and change with a code by SMS or email (customer's choice), confirmation on the same channel, other devices signed out | Built + tested | `accounts/reset.py`, `/forgot`, Settings |
+| Settings everywhere: website (theme, language), customer app (details, email, password, theme, language, alerts, pause, privacy), staff/technician/agent (account, password, theme), admin business settings applied live | Built + tested | `/admin/settings`, `staff/models.py` |
 | Privacy centre (consents, data download, deletion request) | Built | `/app/settings` |
 | Churn prediction | Built (rule-based scores) | `/admin/analytics` |
 | Multi-tenant field (for licensing to other ISPs) | Started (`tenant` on customers) | full tenant isolation: Next |

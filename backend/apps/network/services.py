@@ -14,7 +14,6 @@ from apps.notifications.services import notify
 from .models import Incident, Site, UsageRecord
 
 HEARTBEAT_TIMEOUT = timedelta(minutes=5)
-OUTAGE_CREDIT_MIN_MINUTES = 60
 
 
 # ---------- Coverage ----------
@@ -86,7 +85,9 @@ def resolve_incident(incident, now=None):
         return incident
     incident.status, incident.resolved_at = Incident.Status.RESOLVED, now
     minutes = (now - incident.started_at).total_seconds() / 60
-    hours = math.ceil(minutes / 60) if minutes >= OUTAGE_CREDIT_MIN_MINUTES else 0
+    from apps.staff.config import cfg
+
+    hours = math.ceil(minutes / 60) if minutes >= cfg().outage_credit_minutes else 0
     incident.credited_hours = hours
     incident.save()
     sites = list(incident.sites.all())

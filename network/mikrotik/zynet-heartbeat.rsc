@@ -1,6 +1,8 @@
 # Zynet heartbeat: reports link quality and load to the backend every minute.
 # Installed by zynet-ccr2004.rsc as the script "zynet-heartbeat". Set the token below.
 :local token "CHANGE_ME_SITE_HEARTBEAT_TOKEN"
+# The port whose traffic shows this site's load: ether1 on the core (Starlink) and on downstream routers (uplink).
+:local uplink "ether1"
 :local lat 0
 :local loss 100
 :do {
@@ -8,7 +10,7 @@
   :set lat ($p->"avg-rtt")
   :set loss ((10 - ($p->"received")) * 10)
 } on-error={ :log warning "zynet-heartbeat: ping failed" }
-:local t [/interface monitor-traffic ether1 once as-value]
+:local t [/interface monitor-traffic $uplink once as-value]
 :local load (($t->"rx-bits-per-second") / 1000000)
 :local up [/system resource get uptime]
 :local body ("{\"latency_ms\":" . $lat . ",\"packet_loss_pct\":" . $loss . ",\"load_mbps\":" . $load . ",\"uptime\":\"" . $up . "\"}")

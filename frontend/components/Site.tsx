@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "./Logo";
+import SiteSettings from "./SiteSettings";
 
 export function SiteHeader() {
   return (
@@ -12,6 +13,7 @@ export function SiteHeader() {
           <Link className="link" href="/hotspots">Hotspots</Link>
           <Link className="link" href="/business">Business</Link>
           <Link className="link" href="/status">Status</Link>
+          <SiteSettings />
           <Link className="btn ghost small" href="/login">Sign in</Link>
           <Link className="btn small" href="/join">Get Zynet</Link>
         </div>

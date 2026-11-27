@@ -243,6 +243,15 @@ BANK_WEBHOOK_SECRET = env("BANK_WEBHOOK_SECRET", "change-me-bank-secret")
 CARD_WEBHOOK_SECRET = env("CARD_WEBHOOK_SECRET", "change-me-card-secret")
 
 SMS_BACKEND = env("SMS_BACKEND", "apps.notifications.backends.ConsoleBackend")
+
+# Email (password reset codes, receipts). Console in development; SMTP (e.g. Zoho, Google Workspace) in production.
+EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", "")
+EMAIL_PORT = env("EMAIL_PORT", "587", int)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env("EMAIL_USE_TLS", "true", bool)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Zynet <no-reply@zynet.co.ke>")
 RADIUS_BACKEND = env("RADIUS_BACKEND", "apps.network.radius.LoggingRadiusBackend")
 
 LOGGING = {

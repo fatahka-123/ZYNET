@@ -18,6 +18,8 @@ from apps.billing.services import schedule_downgrade, upgrade_quote
 from apps.hotspot.services import CouponError, price_with_coupon, redeem_free_hours, redeem_voucher
 from apps.plans.models import Plan
 
+from apps.staff.config import cfg as __cfg
+
 from .models import Customer, normalize_phone
 
 THEMES = [c[0] for c in Customer.Theme.choices]
@@ -72,7 +74,7 @@ def me_json(c: Customer):
             "paused_until": sub.paused_until,
             "price": sub.plan.price,
         },
-        "how_to_pay": {"paybill": settings.ISP["PAYBILL_NUMBER"], "account": c.account_number},
+        "how_to_pay": {"paybill": __cfg().paybill_number, "account": c.account_number},
     }
 
 
@@ -117,6 +119,8 @@ login.cls.throttle_scope = "login"
 
 
 class MeUpdate(serializers.Serializer):
+    full_name = serializers.CharField(max_length=120, required=False)
+    email = serializers.EmailField(required=False, allow_blank=True)
     theme = serializers.ChoiceField(choices=THEMES, required=False)
     language = serializers.ChoiceField(choices=["en", "sw"], required=False)
     auto_renew = serializers.BooleanField(required=False)
@@ -133,9 +137,17 @@ def me(request):
     if request.method == "PATCH":
         data = MeUpdate(data=request.data, partial=True)
         data.is_valid(raise_exception=True)
+        old_email = c.email
         for k, v in data.validated_data.items():
             setattr(c, k, v)
         c.save()
+        if "email" in data.validated_data and c.email != old_email:
+            request.user.email = c.email
+            request.user.save(update_fields=["email"])
+            from apps.notifications.services import _sms_backend
+
+            _sms_backend().send(c.phone, "Your Zynet account email was changed. If this wasn't you, contact support right away.")
+            audit("customer.email_changed", c.account_number, actor=request.user)
         if "safe_browsing" in data.validated_data:
             sub = Subscription.objects.filter(customer=c, status="active").first()
             if sub:

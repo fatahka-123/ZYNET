@@ -32,19 +32,49 @@
 /system ntp client set enabled=yes
 /system ntp client servers add address=time.cloudflare.com
 
-# ---------- Interfaces ----------
+# ---------- Interfaces: one core, many downstream routers ----------
+# PORT ROLES (change to suit; every SFP+ port needs a module, e.g. S+RJ10 for copper):
+#   TRUNK  sfp-sfpplus1,3,4,5  VLANs 10/20/30/99 tagged -> downstream MikroTik routers, tower routers,
+#                              managed switches. Use zynet-downstream-router.rsc on each.
+#   PPPoE  sfp-sfpplus6,7,8,9  VLAN 20 untagged -> any plain router, AP or unmanaged switch whose
+#                              customers dial PPPoE (no VLAN setup needed on that device)
+#   HOTSPOT sfp-sfpplus10      VLAN 30 untagged -> a hotspot AP or router in AP/bridge mode
+#   MGMT   sfp-sfpplus11       VLAN 10 untagged -> your laptop / office
+#   spare  sfp-sfpplus12, sfp28-1, sfp28-2
+# All customer logins (PPPoE + hotspot), speeds, data limits and billing stay on THIS router + RADIUS,
+# so adding a router downstream needs no billing changes: plug it in, run the template, add it as a Site.
 /interface ethernet set [find default-name=ether1] comment="WAN1 Starlink"
-/interface ethernet set [find default-name=sfp-sfpplus1] comment="Trunk to distribution switch"
 /interface ethernet set [find default-name=sfp-sfpplus2] comment="WAN2 Starlink #2 (optional)"
+:foreach p in={"sfp-sfpplus1";"sfp-sfpplus3";"sfp-sfpplus4";"sfp-sfpplus5"} do={ /interface ethernet set [find default-name=$p] comment="TRUNK to downstream router/switch" }
+:foreach p in={"sfp-sfpplus6";"sfp-sfpplus7";"sfp-sfpplus8";"sfp-sfpplus9"} do={ /interface ethernet set [find default-name=$p] comment="PPPoE access (VLAN 20 untagged)" }
+/interface ethernet set [find default-name=sfp-sfpplus10] comment="Hotspot access (VLAN 30 untagged)"
+/interface ethernet set [find default-name=sfp-sfpplus11] comment="Management access (VLAN 10 untagged)"
 
-/interface bridge add name=br-trunk vlan-filtering=no comment="VLAN trunk"
-/interface bridge port add bridge=br-trunk interface=sfp-sfpplus1
+/interface bridge add name=br-trunk vlan-filtering=no protocol-mode=rstp comment="Zynet VLAN bridge"
+/interface bridge port
+add bridge=br-trunk interface=sfp-sfpplus1 frame-types=admit-only-vlan-tagged comment=trunk
+add bridge=br-trunk interface=sfp-sfpplus3 frame-types=admit-only-vlan-tagged comment=trunk
+add bridge=br-trunk interface=sfp-sfpplus4 frame-types=admit-only-vlan-tagged comment=trunk
+add bridge=br-trunk interface=sfp-sfpplus5 frame-types=admit-only-vlan-tagged comment=trunk
+add bridge=br-trunk interface=sfp-sfpplus6 pvid=20 frame-types=admit-only-untagged-and-priority-tagged horizon=1 comment=pppoe
+add bridge=br-trunk interface=sfp-sfpplus7 pvid=20 frame-types=admit-only-untagged-and-priority-tagged horizon=1 comment=pppoe
+add bridge=br-trunk interface=sfp-sfpplus8 pvid=20 frame-types=admit-only-untagged-and-priority-tagged horizon=1 comment=pppoe
+add bridge=br-trunk interface=sfp-sfpplus9 pvid=20 frame-types=admit-only-untagged-and-priority-tagged horizon=1 comment=pppoe
+add bridge=br-trunk interface=sfp-sfpplus10 pvid=30 frame-types=admit-only-untagged-and-priority-tagged comment=hotspot
+add bridge=br-trunk interface=sfp-sfpplus11 pvid=10 frame-types=admit-only-untagged-and-priority-tagged comment=mgmt
+# horizon=1 on PPPoE ports: devices on different PPPoE ports can't talk to each other directly.
+
+/interface bridge vlan
+add bridge=br-trunk vlan-ids=10 tagged=br-trunk,sfp-sfpplus1,sfp-sfpplus3,sfp-sfpplus4,sfp-sfpplus5 untagged=sfp-sfpplus11
+add bridge=br-trunk vlan-ids=20 tagged=br-trunk,sfp-sfpplus1,sfp-sfpplus3,sfp-sfpplus4,sfp-sfpplus5 untagged=sfp-sfpplus6,sfp-sfpplus7,sfp-sfpplus8,sfp-sfpplus9
+add bridge=br-trunk vlan-ids=30 tagged=br-trunk,sfp-sfpplus1,sfp-sfpplus3,sfp-sfpplus4,sfp-sfpplus5 untagged=sfp-sfpplus10
+add bridge=br-trunk vlan-ids=99 tagged=br-trunk,sfp-sfpplus1,sfp-sfpplus3,sfp-sfpplus4,sfp-sfpplus5
 
 /interface vlan
-add name=vlan10-mgmt   vlan-id=10 interface=br-trunk
-add name=vlan20-pppoe  vlan-id=20 interface=br-trunk
+add name=vlan10-mgmt    vlan-id=10 interface=br-trunk
+add name=vlan20-pppoe   vlan-id=20 interface=br-trunk
 add name=vlan30-hotspot vlan-id=30 interface=br-trunk
-add name=vlan99-infra  vlan-id=99 interface=br-trunk
+add name=vlan99-infra   vlan-id=99 interface=br-trunk
 
 /interface list
 add name=WAN
@@ -57,6 +87,9 @@ add list=LAN interface=vlan20-pppoe
 add list=LAN interface=vlan30-hotspot
 add list=MGMT interface=vlan10-mgmt
 add list=MGMT interface=vlan99-infra
+
+# Turn VLAN filtering on last (keep a serial/console or sfp-sfpplus11 connection while you do this).
+/interface bridge set br-trunk frame-types=admit-only-vlan-tagged vlan-filtering=yes
 
 # ---------- WAN: Starlink (DHCP) with failover to WAN2 ----------
 /ip dhcp-client
@@ -76,11 +109,14 @@ add address=10.99.0.1/24 interface=vlan99-infra
 add name=pool-pppoe ranges=100.64.0.10-100.64.255.250
 add name=pool-hotspot ranges=10.30.0.10-10.30.3.250
 add name=pool-mgmt ranges=10.10.0.100-10.10.0.250
+add name=pool-infra ranges=10.99.0.50-10.99.0.250
 
 /ip dhcp-server
 add name=dhcp-mgmt interface=vlan10-mgmt address-pool=pool-mgmt lease-time=1d
+add name=dhcp-infra interface=vlan99-infra address-pool=pool-infra lease-time=1d comment="downstream routers get their management IP here"
 /ip dhcp-server network
 add address=10.10.0.0/24 gateway=10.10.0.1 dns-server=10.10.0.1
+add address=10.99.0.0/24 gateway=10.99.0.1 dns-server=10.99.0.1
 add address=10.30.0.0/22 gateway=10.30.0.1 dns-server=10.30.0.1
 
 # ---------- WireGuard tunnel to the Zynet cloud (backend + FreeRADIUS) ----------

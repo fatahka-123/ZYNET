@@ -144,7 +144,9 @@ def schedule_downgrade(sub: Subscription, new_plan: Plan) -> Subscription:
 def expire_subscriptions(now=None) -> dict:
     """Run every few minutes: auto-renew from wallet, else grace, else cut off."""
     now = now or timezone.now()
-    grace = timedelta(hours=settings.ISP["GRACE_HOURS"])
+    from apps.staff.config import cfg
+
+    grace = timedelta(hours=cfg().grace_hours)
     counts = {"renewed": 0, "grace": 0, "expired": 0}
 
     due = Subscription.objects.select_related("customer", "plan", "scheduled_plan").filter(
@@ -239,7 +241,10 @@ def repay_open_loans(customer):
 
 # ---------------- Pause (travel) ----------------
 
-MAX_PAUSE_DAYS_PER_YEAR = 14
+def _max_pause_days():
+    from apps.staff.config import cfg
+
+    return cfg().max_pause_days
 
 
 @transaction.atomic
@@ -250,8 +255,9 @@ def pause_subscription(customer, days, now=None):
         raise ValueError("Only an active plan can be paused.")
     if sub.pause_year != now.year:
         sub.pause_year, sub.pause_days_used = now.year, 0
-    if days < 1 or sub.pause_days_used + days > MAX_PAUSE_DAYS_PER_YEAR:
-        raise ValueError(f"You can pause up to {MAX_PAUSE_DAYS_PER_YEAR - sub.pause_days_used} more days this year.")
+    max_days = _max_pause_days()
+    if days < 1 or sub.pause_days_used + days > max_days:
+        raise ValueError(f"You can pause up to {max_days - sub.pause_days_used} more days this year.")
     sub.paused_remaining_seconds = int((sub.expires_at - now).total_seconds())
     sub.paused_until = now + timedelta(days=days)
     sub.pause_days_used += days
@@ -303,8 +309,6 @@ def offpeak_boost(start: bool):
 
 # ---------------- Referral rewards ----------------
 
-REFERRAL_REWARD = Decimal("200")
-WELCOME_REWARD = Decimal("100")
 
 
 def reward_referral_if_first_payment(customer):
@@ -315,6 +319,10 @@ def reward_referral_if_first_payment(customer):
         return False
     if customer.payments.filter(status="processed").count() != 1:
         return False
+    from apps.staff.config import cfg
+
+    c = cfg()
+    REFERRAL_REWARD, WELCOME_REWARD = c.referral_reward, c.welcome_reward
     referrer = customer.referred_by
     referrer.adjust_wallet(REFERRAL_REWARD, WalletEntry.Kind.REFERRAL, f"referred:{customer.account_number}")
     customer.adjust_wallet(WELCOME_REWARD, WalletEntry.Kind.REFERRAL, f"welcome-from:{referrer.account_number}")
@@ -335,8 +343,9 @@ def request_pause(customer, days, start_date, reason="", now=None):
     if start_date < timezone.localdate(now) or start_date > timezone.localdate(now) + timedelta(days=60):
         raise ValueError("Choose a start date between today and 60 days from now.")
     used = sub.pause_days_used if sub.pause_year == now.year else 0
-    if days < 1 or used + days > MAX_PAUSE_DAYS_PER_YEAR:
-        raise ValueError(f"You can pause up to {MAX_PAUSE_DAYS_PER_YEAR - used} more days this year.")
+    max_days = _max_pause_days()
+    if days < 1 or used + days > max_days:
+        raise ValueError(f"You can pause up to {max_days - used} more days this year.")
     if PauseRequest.objects.filter(customer=customer, status__in=["pending", "approved"]).exists():
         raise ValueError("You already have a pause request waiting.")
     req = PauseRequest.objects.create(customer=customer, days=days, start_date=start_date, reason=reason[:255])

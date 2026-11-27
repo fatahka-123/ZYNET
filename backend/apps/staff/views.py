@@ -514,3 +514,52 @@ def pause_decide(request, request_id):
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
     return Response({"status": r.status})
+
+
+# ---------- Settings ----------
+
+class BusinessSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        from apps.staff.models import BusinessSettings
+
+        model = BusinessSettings
+        exclude = ["id"]
+        read_only_fields = ["updated_at"]
+
+    def validate(self, data):
+        if not 0 <= data.get("quiet_hours_start", 21) <= 23 or not 0 <= data.get("quiet_hours_end", 7) <= 23:
+            raise serializers.ValidationError("Quiet hours must be between 0 and 23")
+        if not 50 <= data.get("low_data_percent", 80) <= 99:
+            raise serializers.ValidationError("Low-data warning must be between 50% and 99%")
+        return data
+
+
+@api_view(["GET", "PUT"])
+@permission_classes([Staff])
+def business_settings(request):
+    from apps.staff.config import cfg
+
+    obj = cfg()
+    if request.method == "PUT":
+        if request.user.role not in ("admin", "owner"):
+            return Response({"detail": "Only admins can change settings"}, status=403)
+        s = BusinessSettingsSerializer(obj, data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        audit("staff.settings_changed", "business", {k: str(v) for k, v in s.validated_data.items()}, actor=request.user)
+        obj = cfg()
+    return Response(BusinessSettingsSerializer(obj).data)
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([HasRole.of("admin", "support", "finance", "technician", "agent")])
+def staff_me(request):
+    u = request.user
+    if request.method == "PATCH":
+        if "name" in request.data:
+            parts = str(request.data["name"]).strip().split(" ", 1)
+            u.first_name, u.last_name = parts[0][:150], (parts[1] if len(parts) > 1 else "")[:150]
+        if "email" in request.data:
+            u.email = str(request.data["email"]).strip()[:254]
+        u.save()
+    return Response({"username": u.username, "name": u.get_full_name(), "role": u.role, "email": u.email, "phone": u.phone})

@@ -46,7 +46,9 @@ def ussd(request):
     phone = normalize_phone(request.data.get("phoneNumber", ""))
     steps = [s for s in (request.data.get("text") or "").split("*") if s != ""]
     customer = Customer.objects.filter(phone=phone).first() if phone else None
-    brand = settings.ISP["BRAND_NAME"]
+    from apps.staff.config import cfg
+
+    brand = cfg().brand_name
 
     if not steps:
         menu = f"CON Karibu {brand}\n1. Balance & expiry\n2. Renew plan\n3. Buy hotspot Wi-Fi\n4. Report a problem\n5. My account number"
@@ -95,7 +97,7 @@ def ussd(request):
         t = Ticket.objects.create(customer=customer, category=cat, description="Reported via USSD")
         return _ussd(f"END Ticket #{t.pk} opened. We'll SMS you with updates.")
     if choice == "5":
-        return _ussd(f"END Account: {customer.account_number}\nPaybill: {settings.ISP['PAYBILL_NUMBER']}")
+        return _ussd(f"END Account: {customer.account_number}\nPaybill: {cfg().paybill_number}")
     return _ussd("END Invalid choice.")
 
 

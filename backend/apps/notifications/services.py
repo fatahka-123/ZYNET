@@ -8,6 +8,12 @@ from django.utils.module_loading import import_string
 
 from .models import Notification
 
+
+def _cfg():
+    from apps.staff.config import cfg
+
+    return cfg()
+
 log = logging.getLogger(__name__)
 
 
@@ -42,7 +48,7 @@ def notify(customer, kind, body, dedupe_key=None, channels=None):
                 from .backends import send_push
 
                 for sub in customer.push_subscriptions.all():
-                    send_push(sub, settings.ISP["BRAND_NAME"], body)
+                    send_push(sub, _cfg().brand_name, body)
             n.status, n.sent_at = "sent", timezone.now()
         except Exception as exc:  # keep going; failures are visible to staff
             log.exception("Notification failed")
@@ -53,7 +59,8 @@ def notify(customer, kind, body, dedupe_key=None, channels=None):
 
 
 def in_quiet_hours(now):
-    start, end = settings.ISP["QUIET_HOURS"]
+    c = _cfg()
+    start, end = c.quiet_hours_start, c.quiet_hours_end
     hour = timezone.localtime(now).hour
     return hour >= start or hour < end
 
@@ -69,8 +76,8 @@ def send_billing_reminders(now=None):
     now = now or timezone.now()
     if in_quiet_hours(now):
         return 0
-    days_before = settings.ISP["REMINDER_DAYS_BEFORE"]
-    paybill = settings.ISP["PAYBILL_NUMBER"]
+    days_before = _cfg().reminder_days_before
+    paybill = _cfg().paybill_number
     sent = 0
     subs = Subscription.objects.select_related("customer", "plan", "scheduled_plan").filter(
         status=Subscription.Status.ACTIVE, expires_at__gt=now, expires_at__lte=now + timedelta(days=days_before)

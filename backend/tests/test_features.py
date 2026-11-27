@@ -390,3 +390,79 @@ class HotspotDataTests(TestCase):
         self.assertTrue(s["active"])
         self.assertTrue(s["running_low"])
         self.assertEqual(s["remaining_mb"], 18)
+
+
+class PasswordResetAndSettingsTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.c = make_customer()
+        self.c.email = "jane@example.com"
+        self.c.save()
+        self.c.user.email = "jane@example.com"
+        self.c.user.save()
+
+    def _code_from(self, text):
+        import re
+        return re.search(r"\b(\d{6})\b", text).group(1)
+
+    def test_reset_by_sms(self):
+        api = APIClient()
+        with patch("apps.notifications.backends.ConsoleBackend.send") as sms:
+            r = api.post("/api/auth/reset/request/", {"identifier": "0712345678", "channel": "sms"}, format="json")
+            code = self._code_from(sms.call_args[0][1])
+        self.assertIn("If that account exists", r.json()["detail"])
+        self.assertEqual(api.post("/api/auth/reset/confirm/", {"identifier": "0712345678", "code": "000000", "new_password": "Nairobi-Sunrise-77"}, format="json").status_code, 400)
+        with patch("apps.notifications.backends.ConsoleBackend.send") as sms:
+            r = api.post("/api/auth/reset/confirm/", {"identifier": "0712345678", "code": code, "new_password": "Nairobi-Sunrise-77"}, format="json")
+            self.assertIn("password was just changed", sms.call_args[0][1])  # confirmation on the same channel
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(api.post("/api/auth/login/", {"phone": "0712345678", "password": "Nairobi-Sunrise-77"}, format="json").json()["token"])
+
+    def test_reset_by_email_signs_out_other_devices(self):
+        from django.core import mail
+        from rest_framework.authtoken.models import Token
+        old = Token.objects.create(user=self.c.user)
+        api = APIClient()
+        api.post("/api/auth/reset/request/", {"identifier": "JANE@example.com", "channel": "email"}, format="json")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["jane@example.com"])
+        code = self._code_from(mail.outbox[0].body)
+        r = api.post("/api/auth/reset/confirm/", {"identifier": "jane@example.com", "code": code, "new_password": "Mombasa-Tides-2026"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("password was changed", mail.outbox[1].subject)
+        self.assertFalse(Token.objects.filter(key=old.key).exists())
+
+    def test_unknown_account_gets_same_answer(self):
+        r = APIClient().post("/api/auth/reset/request/", {"identifier": "nobody@example.com", "channel": "email"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("If that account exists", r.json()["detail"])
+
+    def test_business_settings_change_behaviour(self):
+        from apps.staff.config import cfg
+        admin = User.objects.create_user(username="boss2", password="x" * 12, role="admin")
+        support = User.objects.create_user(username="sup3", password="x" * 12, role="support")
+        api = APIClient()
+        api.force_authenticate(support)
+        self.assertEqual(api.get("/api/staff/settings/").status_code, 200)
+        self.assertEqual(api.put("/api/staff/settings/", {"grace_hours": 2}, format="json").status_code, 403)
+        api.force_authenticate(admin)
+        r = api.put("/api/staff/settings/", {"grace_hours": 2, "support_phone": "0700123456", "max_pause_days": 10}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(cfg().grace_hours, 2)
+        self.assertEqual(APIClient().get("/api/public/settings/").json()["support_phone"], "0700123456")
+        self.assertEqual(api.put("/api/staff/settings/", {"low_data_percent": 20}, format="json").status_code, 400)
+        plan = make_plan()
+        self.c.adjust_wallet(plan.price, "payment")
+        purchase_period(self.c, plan)
+        from apps.billing.services import request_pause
+        with self.assertRaises(ValueError):
+            request_pause(self.c, 14, timezone.localdate())  # now capped at 10
+
+    def test_customer_updates_name_and_email(self):
+        api = APIClient()
+        api.force_authenticate(self.c.user)
+        r = api.patch("/api/me/", {"full_name": "Jane W. Kamau", "email": "jane.k@example.com"}, format="json")
+        self.assertEqual(r.json()["full_name"], "Jane W. Kamau")
+        self.c.user.refresh_from_db()
+        self.assertEqual(self.c.user.email, "jane.k@example.com")

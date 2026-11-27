@@ -68,7 +68,9 @@ def start_customer_payment(customer, purpose, plan=None, coupon_code="", phone=N
             coupon=coupon, discount=discount, amount=owed,
         )
     audit("payment.requested", customer.account_number, {"purpose": purpose, "amount": str(owed)})
-    _send_stk(req, customer.account_number, settings.ISP["BRAND_NAME"])
+    from apps.staff.config import cfg
+
+    _send_stk(req, customer.account_number, cfg().brand_name)
     return ("failed" if req.status == PaymentRequest.Status.FAILED else "pending"), req
 
 

@@ -194,7 +194,8 @@ def referrals(request):
     return Response({
         "code": c.referral_code,
         "link": f"https://zynet.co.ke/join?ref={c.referral_code}",
-        "reward_per_friend": billing.REFERRAL_REWARD, "friend_gets": billing.WELCOME_REWARD,
+        "reward_per_friend": __import__("apps.staff.config", fromlist=["cfg"]).cfg().referral_reward,
+        "friend_gets": __import__("apps.staff.config", fromlist=["cfg"]).cfg().welcome_reward,
         "friends_joined": invited.count(), "earned": earned,
         "friends": [{"name": f.full_name.split()[0], "joined": f.created_at,
                      "rewarded": c.wallet_entries.filter(reference=f"referred:{f.account_number}").exists()} for f in invited[:50]],
@@ -388,3 +389,15 @@ def hotspot_session(request):
 
 
 hotspot_session.cls.throttle_scope = "voucher"
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_settings(request):
+    from apps.staff.config import cfg
+
+    c = cfg()
+    return Response({"brand_name": c.brand_name, "tagline": c.tagline, "support_phone": c.support_phone,
+                     "support_email": c.support_email, "support_whatsapp": c.support_whatsapp,
+                     "paybill_number": c.paybill_number, "hotspot_message": c.hotspot_message,
+                     "max_pause_days": c.max_pause_days, "reminder_days_before": c.reminder_days_before})

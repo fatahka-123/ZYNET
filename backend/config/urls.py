@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.accounts import reset as rs
 from apps.agents import views as ag
 from apps.channels import views as ch
 from apps.customers import views as c
@@ -28,6 +29,9 @@ urlpatterns = [
     path("api/auth/login/", c.login),
     path("api/auth/otp/request/", c.otp_request),
     path("api/auth/otp/verify/", c.otp_verify),
+    path("api/auth/reset/request/", rs.reset_request),
+    path("api/auth/reset/confirm/", rs.reset_confirm),
+    path("api/public/settings/", cm.public_settings),
     # ---- customer app ----
     path("api/me/", c.me),
     path("api/plans/", c.plans),
@@ -110,6 +114,8 @@ urlpatterns = [
     path("api/staff/agents/<int:agent_id>/topup/", st.agent_topup),
     path("api/staff/audit/", st.audit_log),
     path("api/staff/pause-requests/", st.pause_requests),
+    path("api/staff/settings/", st.business_settings),
+    path("api/staff/me/", st.staff_me),
     path("api/staff/pause-requests/<int:request_id>/decide/", st.pause_decide),
     path("api/staff/", include(router.urls)),
 ]
