@@ -92,7 +92,7 @@ RADIUS, **Live network** in the admin shows real users and speeds within a minut
 
 ## Quick preview on Render
 
-The repo includes a Render Blueprint (`render.yaml`) that runs everything in one container with a free Postgres and Redis.
+The repo includes a Render Blueprint (`render.yaml`) that runs everything in one container with free Redis.
 
 1. In Render: **New → Blueprint**, connect GitHub, pick **fatahka-123/ZYNET**, and click **Apply**.
 2. Wait for the first build (about 10 minutes). Open the `zynet` service's `onrender.com` address.
@@ -102,4 +102,5 @@ The repo includes a Render Blueprint (`render.yaml`) that runs everything in one
 
 Before real customers use it: set `DEMO_DATA` to `0`, delete or change the demo logins, and add your M-Pesa, SMS and email keys
 in the service's Environment tab. Free Render services sleep after 15 minutes idle (the first visit takes about a minute to wake),
-and the free database expires after 30 days, so move to paid plans or the server setup above for real use.
+and the preview keeps data in a file inside the app that resets to demo data on restart. For real use, add a Postgres
+database (set the DATABASE_* variables) or use the server setup above.

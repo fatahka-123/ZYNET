@@ -1,4 +1,6 @@
-# Render Blueprint: New > Blueprint > pick this repo. Creates the app, a Postgres database and Redis.
+# Render Blueprint: New > Blueprint > pick this repo. Creates the app and Redis.
+# Preview mode keeps data in a SQLite file inside the app (free, resets to demo data on restart).
+# For real use, add a Postgres database and set DATABASE_NAME/USER/PASSWORD/HOST/PORT (see docs/DEPLOY.md).
 services:
   - type: web
     name: zynet
@@ -18,24 +20,9 @@ services:
         value: 127.0.0.1,localhost,.onrender.com
       - key: DEMO_DATA
         value: "1"              # fills the system with demo customers, sites and sales so every screen has something to show
-      - key: DATABASE_NAME
-        fromDatabase: { name: zynet-db, property: database }
-      - key: DATABASE_USER
-        fromDatabase: { name: zynet-db, property: user }
-      - key: DATABASE_PASSWORD
-        fromDatabase: { name: zynet-db, property: password }
-      - key: DATABASE_HOST
-        fromDatabase: { name: zynet-db, property: host }
-      - key: DATABASE_PORT
-        fromDatabase: { name: zynet-db, property: port }
       - key: REDIS_URL
         fromService: { type: keyvalue, name: zynet-redis, property: connectionString }
   - type: keyvalue
     name: zynet-redis
     plan: free
     ipAllowList: []
-databases:
-  - name: zynet-db
-    plan: free
-    databaseName: zynet
-    user: zynet
