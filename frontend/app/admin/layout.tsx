@@ -14,7 +14,7 @@ const links: [string, string][] = [
   ["#people", "People"],
   ["/admin/team", "Team"], ["/admin/agents", "Agents"],
   ["#business", "Business"],
-  ["/admin/catalogue", "Plans, coupons, vouchers"], ["/admin/analytics", "Analytics"], ["/admin/audit", "Audit log"], ["/admin/settings", "Settings"],
+  ["/admin/catalogue", "Plans, coupons, vouchers"], ["/admin/sponsors", "Sponsored Wi-Fi"], ["/admin/equipment", "Equipment instalments"], ["/admin/analytics", "Analytics"], ["/admin/audit", "Audit log"], ["/admin/settings", "Settings"],
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

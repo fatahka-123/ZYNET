@@ -6,7 +6,7 @@ export default function More() {
   const { t } = useI18n();
   const items = [
     ["/app/usage", t("usage")], ["/app/hotspot", t("hotspot")], ["/app/rewards", t("rewards")], ["/app/family", t("family")],
-    ["/app/receipts", t("receipts")], ["/app/chat", t("chat")], ["/app/doctor", t("doctor")], ["/status", "Network status"],
+    ["/app/receipts", t("receipts")], ["/app/equipment", "My equipment"], ["/app/chat", t("chat")], ["/app/doctor", t("doctor")], ["/status", "Network status"],
     ["/pay", "Pay for someone"], ["/help", "Help centre"], ["/app/settings", t("settings")],
   ];
   return (

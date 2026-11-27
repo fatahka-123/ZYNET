@@ -17,6 +17,7 @@ export default function HotspotBuy({ defaultPhone = "", onPaid }: { defaultPhone
   const [stage, setStage] = useState<"pick" | "wait" | "done" | "failed">("pick");
   const [sentTo, setSentTo] = useState("");
   const [gift, setGift] = useState(false);
+  const [auto, setAuto] = useState(false);
   const [giftTo, setGiftTo] = useState("");
   const [suggested, setSuggested] = useState<{ plan?: string; reason?: string }>({});
   const [err, setErr] = useState("");
@@ -38,7 +39,7 @@ export default function HotspotBuy({ defaultPhone = "", onPaid }: { defaultPhone
     e.preventDefault(); setErr("");
     try {
       try { localStorage.setItem("zynet.wifi.phone", phone); } catch {}
-      const r = await api("hotspot/buy/", { body: { phone, plan, send_to: gift ? giftTo : "" } });
+      const r = await api("hotspot/buy/", { body: { phone, plan, send_to: gift ? giftTo : "", auto_topup: auto && !gift } });
       setStage("wait");
       let n = 0;
       timer.current = setInterval(async () => {
@@ -74,6 +75,7 @@ export default function HotspotBuy({ defaultPhone = "", onPaid }: { defaultPhone
           </fieldset>
           <label className="field"><span>M-Pesa number</span><input required inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07XX XXX XXX" /></label>
           {suggested.plan && suggested.reason !== "Your usual package" && <small>{suggested.reason}</small>}
+          {!gift && <label className="check"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /><span>Never run out: when this package is almost finished, send me an M-Pesa prompt to buy it again</span></label>}
           <label className="check"><input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} /><span>Send it as a gift to another number</span></label>
           {gift && <label className="field"><span>Friend's phone number (the code goes to them)</span><input required inputMode="tel" value={giftTo} onChange={(e) => setGiftTo(e.target.value)} placeholder="07XX XXX XXX" /></label>}
           {err && <div className="alert bad" role="alert">{err}</div>}

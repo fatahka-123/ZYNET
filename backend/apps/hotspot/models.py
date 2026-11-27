@@ -46,6 +46,10 @@ class Voucher(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     activated_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+    # "Never run out": when this package is almost finished, M-Pesa asks the buyer to buy it again.
+    auto_topup = models.BooleanField(default=False)
+    auto_topup_sent = models.BooleanField(default=False)
+    sponsor = models.ForeignKey("hotspot.Sponsorship", null=True, blank=True, on_delete=models.SET_NULL, related_name="vouchers")
 
     def __str__(self):
         return f"…{self.code_hint} {self.plan.code} {self.status}"
@@ -90,3 +94,37 @@ class CouponRedemption(models.Model):
     phone = models.CharField(max_length=15, blank=True)
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     at = models.DateTimeField(auto_now_add=True)
+
+
+class Sponsorship(models.Model):
+    """A business pays for free Wi-Fi: people get a small free package after seeing the sponsor's message."""
+
+    name = models.CharField(max_length=80)  # the business shown to people
+    message = models.CharField(max_length=160)
+    link = models.URLField(blank=True)
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, help_text="The free package given (a hotspot package)")
+    sites = models.ManyToManyField("network.Site", blank=True, help_text="Leave empty for every hotspot")
+    max_claims = models.PositiveIntegerField(default=500)
+    claims = models.PositiveIntegerField(default=0)
+    views = models.PositiveIntegerField(default=0)
+    price_per_claim = models.DecimalField(max_digits=8, decimal_places=2, default=5)  # what the sponsor pays
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.name
+
+
+class SponsoredClaim(models.Model):
+    sponsorship = models.ForeignKey(Sponsorship, on_delete=models.CASCADE, related_name="claim_log")
+    phone = models.CharField(max_length=15)
+    day = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["sponsorship", "phone", "day"], name="one_sponsored_claim_per_day")]

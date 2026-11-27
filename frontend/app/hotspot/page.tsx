@@ -3,6 +3,7 @@ import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import CodeEntry from "@/components/CodeEntry";
 import HotspotBuy from "@/components/HotspotBuy";
+import SponsoredOffer from "@/components/SponsoredOffer";
 import HotspotSession from "@/components/HotspotSession";
 import Logo from "@/components/Logo";
 import WifiBadge from "@/components/WifiBadge";
@@ -38,6 +39,8 @@ function Portal() {
 
         <HotspotSession mac={mac} onBuyMore={showBuy} />
 
+        <SponsoredOffer onSent={(to) => { setSentTo(to); setOpen(true); setTab("code"); }} />
+
         {open && (
           <div ref={buyRef} className="stack">
             <div className="row" role="tablist">
@@ -48,7 +51,7 @@ function Portal() {
               <HotspotBuy onPaid={(to) => { setSentTo(to); setTab("code"); }} />
             ) : (
               <>
-                {sentTo && <div className="alert ok">Paid. We've texted your code to {sentTo}. Enter it below.</div>}
+                {sentTo && <div className="alert ok">We've texted your code to {sentTo}. Enter it below.</div>}
                 <CodeEntry mac={mac} loginUrl={login} dst={dst} initial={presetCode} />
               </>
             )}

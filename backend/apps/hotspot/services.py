@@ -112,7 +112,13 @@ def apply_voucher_usage(voucher, used_mb, now=None):
             msg = f"Zynet Wi-Fi: only {mb(limit - voucher.used_mb)} left on your {voucher.plan.name} package."
         else:
             msg = f"Zynet Wi-Fi: your {voucher.plan.name} package ends in {int(left_time.total_seconds() // 60)} minutes."
-        _tell_buyer(voucher, msg + " Buy more at wifi.zynet.co.ke so you stay connected.")
+        if voucher.auto_topup and not voucher.auto_topup_sent and voucher.buyer_phone:
+            voucher.auto_topup_sent = True
+            fields.append("auto_topup_sent")
+            _start_auto_topup(voucher)
+            _tell_buyer(voucher, msg + f" Auto top-up is on: approve the M-Pesa prompt to get your next {voucher.plan.name} code.")
+        else:
+            _tell_buyer(voucher, msg + " Buy more at wifi.zynet.co.ke so you stay connected.")
     voucher.save(update_fields=fields)
     return voucher
 
@@ -303,3 +309,63 @@ def suggest_package(phone):
         if bigger:
             return {"plan": bigger.code, "reason": f"You often finish {plan.name} early. {bigger.name} gives you more."}
     return {"plan": plan.code, "reason": "Your usual package"}
+
+
+def _start_auto_topup(voucher):
+    from apps.payments.services import start_hotspot_purchase
+
+    if not voucher.plan.is_active:
+        return None
+    try:
+        return start_hotspot_purchase(voucher.buyer_phone, voucher.plan, voucher.mac_address,
+                                      auto_topup=True, renews_voucher=voucher)
+    except Exception:  # an M-Pesa hiccup must never break usage tracking
+        return None
+
+
+# ---------- Sponsored Wi-Fi ----------
+
+def active_sponsorship(site=None, today=None):
+    from .models import Sponsorship
+
+    today = today or timezone.localdate()
+    qs = Sponsorship.objects.filter(is_active=True, starts_on__lte=today, ends_on__gte=today, claims__lt=F("max_claims"))
+    if site is not None:
+        from django.db.models import Q
+
+        qs = qs.filter(Q(sites=site) | Q(sites__isnull=True))
+    return qs.select_related("plan").order_by("claims").first()
+
+
+@transaction.atomic
+def claim_sponsored(sponsorship_id, phone, today=None):
+    """One free sponsored package per phone per sponsor per day. The code goes by SMS, which also proves the number."""
+    from django.db import IntegrityError
+
+    from .models import SponsoredClaim, Sponsorship
+
+    today = today or timezone.localdate()
+    sp = Sponsorship.objects.select_for_update().filter(pk=sponsorship_id, is_active=True,
+                                                        starts_on__lte=today, ends_on__gte=today).first()
+    if not sp or sp.claims >= sp.max_claims:
+        raise ValueError("This free offer has ended. Buy a package from KSh 10.")
+    try:
+        with transaction.atomic():
+            SponsoredClaim.objects.create(sponsorship=sp, phone=phone, day=today)
+    except IntegrityError:
+        raise ValueError("You've already had today's free Wi-Fi from this sponsor. Come back tomorrow.")
+    voucher, code = create_voucher(sp.plan, buyer_phone=phone, sold_via="sponsored")
+    voucher.sponsor = sp
+    voucher.save(update_fields=["sponsor"])
+    sp.claims += 1
+    if sp.claims >= sp.max_claims:
+        sp.is_active = False
+        from apps.staff.alerts import raise_alert
+
+        raise_alert("sponsor_done", f"Sponsored Wi-Fi by {sp.name} has used its budget", "info",
+                    f"{sp.claims} free packages given. Renew the campaign or invoice the sponsor.", "/admin/sponsors",
+                    f"sponsor_done:{sp.pk}")
+    sp.save(update_fields=["claims", "is_active"])
+    _tell_buyer(voucher, f"Free Zynet Wi-Fi from {sp.name}! Code: {code} ({sp.plan.name}). "
+                         "Enter it on the Zynet Wi-Fi page. One device only.")
+    return voucher

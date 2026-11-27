@@ -406,3 +406,73 @@ def start_due_pauses(now=None):
             req.status, req.staff_note = PauseRequest.Status.CANCELLED, "Plan was not active on the start date"
             req.save(update_fields=["status", "staff_note"])
     return n
+
+
+# ---------- Equipment on instalments ----------
+
+def _add_month(d):
+    import calendar
+
+    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
+
+
+@transaction.atomic
+def create_equipment_plan(customer, item, total, months, deposit=0, actor=None, today=None):
+    from decimal import Decimal
+
+    from .models import EquipmentPlan
+
+    total, deposit = Decimal(total), Decimal(deposit or 0)
+    if total <= 0 or not 1 <= int(months) <= 24 or deposit < 0 or deposit >= total:
+        raise ValueError("Check the price, deposit and number of months (1 to 24)")
+    today = today or timezone.localdate()
+    ep = EquipmentPlan.objects.create(customer=customer, item=item[:80], total=total, deposit=deposit, months=int(months),
+                                      paid=deposit, next_due=_add_month(today), created_by=actor)
+    notify(customer, "equipment_plan",
+           f"Your {ep.item} is on instalments: KSh {ep.monthly:,.0f} a month for {ep.months} months, "
+           f"first due {ep.next_due:%d %b}. It's collected automatically from your Zynet wallet.")
+    return ep
+
+
+def collect_instalments(customer=None, today=None, force=False):
+    """
+    Daily, and after every payment: take due instalments from the wallet.
+    `force` collects the next instalment even if not yet due (the customer chose to pay it now).
+    If the wallet is short, the customer gets one reminder per due date.
+    """
+    from .models import EquipmentPlan
+    from apps.customers.models import WalletEntry
+
+    today = today or timezone.localdate()
+    qs = EquipmentPlan.objects.filter(status=EquipmentPlan.Status.ACTIVE).select_related("customer")
+    if customer is not None:
+        qs = qs.filter(customer=customer)
+    if not force:
+        qs = qs.filter(next_due__lte=today)
+    collected = 0
+    for ep in qs:
+        c = ep.customer
+        c.refresh_from_db()
+        amount = min(ep.monthly, ep.balance)
+        if c.wallet_balance >= amount:
+            with transaction.atomic():
+                c.adjust_wallet(-amount, WalletEntry.Kind.EQUIPMENT, f"equipment:{ep.pk}")
+                ep.paid += amount
+                ep.next_due = _add_month(ep.next_due)  # paying early moves the next due date a month on
+                if ep.balance <= 0:
+                    ep.status = EquipmentPlan.Status.PAID
+                ep.save()
+            collected += 1
+            notify(c, "equipment_paid",
+                   f"Received KSh {amount:,.0f} for your {ep.item}. " +
+                   ("It's fully paid. Asante!" if ep.status == EquipmentPlan.Status.PAID
+                    else f"Balance KSh {ep.balance:,.0f}, next due {ep.next_due:%d %b}."),
+                   dedupe_key=f"equip:{ep.pk}:{ep.paid}")
+        elif ep.next_due <= today and ep.reminded_for != ep.next_due:
+            ep.reminded_for = ep.next_due
+            ep.save(update_fields=["reminded_for"])
+            notify(c, "equipment_due",
+                   f"Your {ep.item} instalment of KSh {amount:,.0f} is due. Pay to account {c.account_number} "
+                   "or in the Zynet app and it's collected automatically.", dedupe_key=f"equipdue:{ep.pk}:{ep.next_due}")
+    return collected

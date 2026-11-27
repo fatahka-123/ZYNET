@@ -1,0 +1,22 @@
+# HTTPS for every Zynet address. Caddy fetches and renews Let's Encrypt certificates by itself.
+# Point these DNS A records at the server first: zynet.co.ke, www, app, admin, wifi.
+{$ZYNET_DOMAIN}, www.{$ZYNET_DOMAIN}, app.{$ZYNET_DOMAIN}, admin.{$ZYNET_DOMAIN}, agent.{$ZYNET_DOMAIN}, tech.{$ZYNET_DOMAIN} {
+	encode zstd gzip
+	@admin host admin.{$ZYNET_DOMAIN}
+	redir @admin / https://{$ZYNET_DOMAIN}/admin 302
+	@agent host agent.{$ZYNET_DOMAIN}
+	redir @agent / https://{$ZYNET_DOMAIN}/agent 302
+	@tech host tech.{$ZYNET_DOMAIN}
+	redir @tech / https://{$ZYNET_DOMAIN}/tech 302
+	@app host app.{$ZYNET_DOMAIN}
+	redir @app / https://{$ZYNET_DOMAIN}/app 302
+	reverse_proxy web:3000
+	log
+}
+
+# The Wi-Fi page. Hotspot users reach it before they've paid, so the MikroTik walled garden must allow this host.
+wifi.{$ZYNET_DOMAIN} {
+	encode zstd gzip
+	rewrite / /hotspot
+	reverse_proxy web:3000
+}

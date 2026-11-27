@@ -447,3 +447,80 @@ def coverage_request(request):
 
 
 coverage_request.cls.throttle_scope = "voucher"
+
+
+# ---------- Sponsored Wi-Fi (public, on the Wi-Fi page) ----------
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def sponsored_offer(request):
+    from django.db.models import F
+
+    from apps.hotspot.models import Sponsorship
+    from apps.hotspot.services import active_sponsorship
+
+    site = Site.objects.filter(pk=request.query_params.get("site") or 0).first()
+    sp = active_sponsorship(site)
+    if not sp:
+        return Response({})
+    Sponsorship.objects.filter(pk=sp.pk).update(views=F("views") + 1)
+    return Response({"id": sp.pk, "name": sp.name, "message": sp.message, "link": sp.link,
+                     "package": sp.plan.name, "left": sp.max_claims - sp.claims})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def sponsored_claim(request):
+    from apps.hotspot.services import claim_sponsored
+
+    phone = normalize_phone(request.data.get("phone", ""))
+    if not phone:
+        return Response({"detail": "Enter a valid phone number. Your free code is sent there by SMS."}, status=400)
+    try:
+        claim_sponsored(int(request.data.get("id", 0)), phone)
+    except (ValueError, TypeError) as exc:
+        return Response({"detail": str(exc) or "Offer not found"}, status=400)
+    return Response({"sent_to": phone[:5] + "****" + phone[-3:]})
+
+
+sponsored_claim.cls.throttle_scope = "voucher"
+
+
+# ---------- Equipment on instalments (customer) ----------
+
+def equipment_json(ep):
+    return {"id": ep.pk, "item": ep.item, "total": ep.total, "deposit": ep.deposit, "months": ep.months,
+            "monthly": ep.monthly, "paid": ep.paid, "balance": ep.balance, "next_due": ep.next_due,
+            "status": ep.status, "created_at": ep.created_at,
+            "progress": int(ep.paid / ep.total * 100) if ep.total else 100}
+
+
+@api_view(["GET"])
+@permission_classes([IsCustomer])
+def my_equipment(request):
+    return Response([equipment_json(e) for e in request.user.customer.equipment_plans.order_by("-created_at")])
+
+
+@api_view(["POST"])
+@permission_classes([IsCustomer])
+@throttle_classes([ScopedRateThrottle])
+def equipment_pay(request, plan_id):
+    from apps.payments.services import start_equipment_payment
+    from apps.billing.models import EquipmentPlan
+
+    c = request.user.customer
+    from apps.billing.services import collect_instalments
+
+    if c.equipment_plans.filter(pk=plan_id, status="active").exists() and collect_instalments(customer=c, force=True):
+        return Response({"status": "done", "detail": "Paid from your wallet balance."})
+    try:
+        req = start_equipment_payment(c, plan_id, normalize_phone(request.data.get("phone", "")) or None)
+    except EquipmentPlan.DoesNotExist:
+        return Response(status=404)
+    if req.status == "failed":
+        return Response({"detail": "M-Pesa could not start the payment. Please try again."}, status=502)
+    return Response({"status": "pending", "reference": str(req.reference)}, status=202)
+
+
+equipment_pay.cls.throttle_scope = "payment"

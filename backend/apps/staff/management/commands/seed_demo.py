@@ -124,6 +124,47 @@ class Command(BaseCommand):
                                                latitude=-1.6700 + rnd.uniform(-0.004, 0.004) if i < 9 else -1.8500,
                                                longitude=36.8380 + rnd.uniform(-0.004, 0.004) if i < 9 else 36.7800,
                                                wants="home" if i % 3 else "hotspot")
+        # Agent book of business, job pool, a sponsor and an instalment plan.
+        from apps.agents.models import AgentSale
+        from apps.billing.models import EquipmentPlan
+        from apps.billing.services import create_equipment_plan
+        from apps.hotspot.models import Sponsorship
+
+        agent = Agent.objects.get(user=agent_user)
+        if not agent.sales.exists():
+            demo_customers = list(Customer.objects.filter(full_name__in=names[:5]))
+            for d in range(14):
+                for k in range(rnd.randint(2, 6)):
+                    amt = rnd.choice([10, 20, 50, 50, 100])
+                    s_ = AgentSale.objects.create(agent=agent, kind="voucher", amount=amt, commission=Decimal(amt) * Decimal("0.05"))
+                    AgentSale.objects.filter(pk=s_.pk).update(at=now - timedelta(days=d, hours=rnd.randint(0, 10)))
+            for i, dc in enumerate(demo_customers):
+                s_ = AgentSale.objects.create(agent=agent, kind="renewal" if i % 2 else "registration", amount=0 if i % 2 == 0 else 1500,
+                                              commission=0 if i % 2 == 0 else Decimal("75"), reference=dc.account_number)
+                AgentSale.objects.filter(pk=s_.pk).update(at=now - timedelta(days=i * 2))
+            agent.commission_earned = sum((x.commission for x in agent.sales.all()), Decimal(0))
+            agent.save(update_fields=["commission_earned"])
+        if not InstallationJob.objects.filter(technician__isnull=True).exists():
+            for i, nm in enumerate(["Lucy Wambui", "Hassan Ali"]):
+                ph = f"25471300000{i}"
+                pc, _ = Customer.objects.get_or_create(user=user(ph, "customer", phone=ph), defaults=dict(
+                    full_name=nm, phone=ph, installation_address=["Milimani estate, House 4", "Noonkopir, near the church"][i],
+                    latitude=-1.475 - i * 0.01, longitude=36.96 + i * 0.01))
+                InstallationJob.objects.create(customer=pc, kind="install" if i == 0 else "repair", plan=standard, site=tower,
+                                               address=pc.installation_address, latitude=pc.latitude, longitude=pc.longitude,
+                                               scheduled_for=now + timedelta(days=i + 1))
+            done = InstallationJob.objects.create(customer=c, technician=tech, status="done", plan=standard, site=tower,
+                                                  address=c.installation_address, signal_dbm=-58, ccq_percent=96)
+            InstallationJob.objects.filter(pk=done.pk).update(completed_at=now - timedelta(days=1))
+        if not Sponsorship.objects.exists():
+            free = Plan.objects.filter(is_hotspot=True).order_by("price").first()
+            sp = Sponsorship.objects.create(name="Kitengela Hardware", message="Cement, iron sheets and paint at wholesale prices. Open daily 7am to 7pm.",
+                                            plan=free, max_claims=300, claims=87, views=412, starts_on=timezone.localdate() - timedelta(days=5),
+                                            ends_on=timezone.localdate() + timedelta(days=25))
+        if not EquipmentPlan.objects.exists():
+            ep = create_equipment_plan(c, "Wi-Fi 6 router", 6000, 4, deposit=1000)
+            ep.paid = Decimal("2250")
+            ep.save(update_fields=["paid"])
         self.stdout.write(self.style.SUCCESS(
             f"Demo ready. Password for every demo login: {DEMO_PASSWORD}\n"
             "  Customer app: phone 0712000001 | Staff: owner / support / tech | Agent: agent"))

@@ -127,3 +127,35 @@ mistake doesn't expose everything, plus logs to detect and recover fast.
   - Send Wi-Fi as a gift to another number.
   - "Your usual" package suggestion.
   - A free package after every N purchases (loyalty).
+
+## Agent app (`/agent`)
+
+- **Today**: float, today's sales and commission, this week's earnings, and how many of their customers are due in 3 days. A low-float warning appears below KSh 500.
+- **Sell Wi-Fi**: pick a package and collect cash. The code shows on screen (printable) and is sent to the buyer by SMS.
+- **Renew a customer**: look up by account number or phone first. The agent sees the name, plan, status and paid-until date, with the phone number partly hidden. Credit the cash and the internet switches on automatically.
+- **Sign up a customer**: the customer gets an SMS with their account number and sets their own password.
+- **My customers**: everyone the agent signed up or renewed, with due-soon customers first and one-tap Call and Renew.
+- **Sales and commission**: totals, a daily commission chart and every transaction, for today, 7, 30 or 90 days. Printable.
+- **Top up float with M-Pesa**: approve the prompt and the float is credited instantly, with no office visit.
+
+## Technician app (`/tech`)
+
+- Today's numbers: jobs due today, open jobs, jobs done this week with average signal, and devices held.
+- **My jobs / Available / Done** tabs. Available is a pool of unassigned jobs; the first technician to tap "Take this job" gets it.
+- Every job has Call, Text, WhatsApp and Directions buttons, an antenna alignment meter, and photo and serial completion that activates the customer.
+- **"Is the customer online?"**: after installing, check the customer's live connection, IP and current speed from the router.
+- **Works with poor signal**: the last jobs list and job details stay readable offline. "On the way" and "arrived" are saved and sent when the signal returns.
+
+## More innovations
+
+- **Never run out (hotspot auto top-up)**: tick it when buying. When the package is almost finished, M-Pesa prompts the buyer to buy it again. The new code is pre-locked to the same device and sent by SMS.
+- **Sponsored Wi-Fi**: a local business pays per free package. The Wi-Fi page shows their message, and people get a free package by SMS, one per phone per day. Campaigns stop when the budget is used. The admin sees views, take-up and the amount to invoice.
+- **Equipment on instalments**: put a router or outdoor unit on 1 to 24 monthly instalments, with an optional deposit.
+  - Instalments are collected automatically from the wallet, including from any leftover payment.
+  - If the wallet is short, one SMS reminder goes out per due date.
+  - Customers can see their progress and pay early in the app.
+  - The admin sees the total owed and who is overdue.
+
+## Going live
+
+See [DEPLOY.md](DEPLOY.md): one server, `docker compose up -d`, automatic HTTPS (Caddy), nightly backups, and addresses for the website, app, admin, agent, tech and Wi-Fi page.

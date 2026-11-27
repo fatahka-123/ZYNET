@@ -185,6 +185,7 @@ CACHES = {
 CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "equipment-instalments": {"task": "apps.billing.tasks.collect_instalments", "schedule": timedelta(hours=6)},
     "expire-subscriptions": {"task": "apps.billing.tasks.expire_subscriptions", "schedule": timedelta(minutes=5)},
     "billing-reminders": {"task": "apps.notifications.tasks.send_billing_reminders", "schedule": timedelta(minutes=30)},
     "expire-vouchers": {"task": "apps.hotspot.tasks.expire_vouchers", "schedule": timedelta(minutes=5)},

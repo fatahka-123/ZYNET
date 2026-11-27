@@ -15,6 +15,8 @@ class PaymentRequest(models.Model):
         UPGRADE = "upgrade", "Upgrade plan"
         TOPUP = "topup", "Wallet top-up"
         HOTSPOT = "hotspot", "Hotspot voucher"
+        AGENT_FLOAT = "agent_float", "Agent float top-up"
+        EQUIPMENT = "equipment", "Equipment instalment"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting for customer"
@@ -33,6 +35,9 @@ class PaymentRequest(models.Model):
     checkout_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
     mac_address = models.CharField(max_length=17, blank=True)
     recipient_phone = models.CharField(max_length=15, blank=True)  # gift Wi-Fi: code goes to this number
+    auto_topup = models.BooleanField(default=False)
+    renews_voucher = models.ForeignKey("hotspot.Voucher", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    agent = models.ForeignKey("agents.Agent", null=True, blank=True, on_delete=models.SET_NULL, related_name="float_requests")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
     result = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

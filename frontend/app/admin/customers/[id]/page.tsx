@@ -3,7 +3,39 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApi, Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
-import { dateTime, ksh } from "@/lib/format";
+import { date, dateTime, ksh } from "@/lib/format";
+
+/** Put a router or outdoor unit on monthly instalments, collected automatically from the wallet. */
+function EquipmentPlans({ id }: { id: string }) {
+  const { data, reload } = useApi<any[]>(`staff/customers/${id}/equipment/`);
+  const [f, setF] = useState({ item: "Wi-Fi 6 router", total: "6000", deposit: "0", months: "3" });
+  const [msg, setMsg] = useState("");
+  const monthly = Math.ceil((Number(f.total) - Number(f.deposit || 0)) / Math.max(1, Number(f.months)));
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setMsg("");
+    try { await api(`staff/customers/${id}/equipment/`, { body: f }); setMsg("Instalment plan started. The customer was told by SMS."); reload(); }
+    catch (e: any) { setMsg(e.message); }
+  }
+  return (
+    <section className="stack">
+      <h2>Equipment on instalments</h2>
+      {(data || []).map((e) => (
+        <div key={e.id} className="panel row between">
+          <span><strong>{e.item}</strong>: {ksh(e.paid)} of {ksh(e.total)} paid{e.status === "active" ? `, next ${ksh(e.monthly)} due ${date(e.next_due)}` : ""}</span>
+          <span className="pill">{e.status === "paid" ? "Fully paid" : e.status}</span>
+        </div>
+      ))}
+      <form className="panel row" onSubmit={add}>
+        <input aria-label="Item" value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} style={{ maxWidth: 200 }} />
+        <label className="row" style={{ gap: 6 }}>Price <input aria-label="Price" type="number" min={1} value={f.total} onChange={(e) => setF({ ...f, total: e.target.value })} style={{ maxWidth: 110 }} /></label>
+        <label className="row" style={{ gap: 6 }}>Deposit <input aria-label="Deposit" type="number" min={0} value={f.deposit} onChange={(e) => setF({ ...f, deposit: e.target.value })} style={{ maxWidth: 100 }} /></label>
+        <label className="row" style={{ gap: 6 }}>Months <input aria-label="Months" type="number" min={1} max={24} value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })} style={{ maxWidth: 80 }} /></label>
+        <button className="btn small">Start plan ({ksh(monthly || 0)}/month)</button>
+      </form>
+      {msg && <div className="alert">{msg}</div>}
+    </section>
+  );
+}
 
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
@@ -54,6 +86,7 @@ export default function CustomerDetail() {
       <h2>Wallet history</h2>
       <div className="table-wrap"><table><thead><tr><th>Date</th><th>Kind</th><th>Reference</th><th className="num">Amount</th></tr></thead>
         <tbody>{c.wallet_entries.map((w: any, i: number) => <tr key={i}><td>{dateTime(w.date)}</td><td>{w.kind}</td><td>{w.ref}</td><td className="num">{ksh(w.amount)}</td></tr>)}</tbody></table></div>
+      <EquipmentPlans id={id} />
       <h2>Tickets and devices</h2>
       <p>{c.tickets.map((t: any) => `#${t.id} ${t.category} (${t.status})`).join(", ") || "No tickets."}</p>
       <p>{c.devices.map((d: any) => `${d.kind} ${d.model} ${d.serial}`).join(", ") || "No devices."}</p>

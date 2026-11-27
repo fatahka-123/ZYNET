@@ -806,3 +806,95 @@ def coverage_demand(request):
     return Response({"areas": ranked[:50], "requests": [
         {"id": r.pk, "name": r.name, "phone": r.phone, "area": r.area, "wants": r.wants, "lat": r.latitude, "lng": r.longitude,
          "at": r.created_at, "contacted": r.contacted} for r in rows[:200]]})
+
+
+# ---------- Sponsored Wi-Fi campaigns ----------
+
+def sponsor_json(sp):
+    return {"id": sp.pk, "name": sp.name, "message": sp.message, "link": sp.link, "plan": sp.plan.code,
+            "plan_name": sp.plan.name, "max_claims": sp.max_claims, "claims": sp.claims, "views": sp.views,
+            "price_per_claim": sp.price_per_claim, "amount_due": sp.claims * sp.price_per_claim,
+            "starts_on": sp.starts_on, "ends_on": sp.ends_on, "is_active": sp.is_active,
+            "sites": [s.name for s in sp.sites.all()],
+            "conversion": round(sp.claims / sp.views * 100, 1) if sp.views else 0}
+
+
+@api_view(["GET", "POST"])
+@permission_classes([Admin])
+def sponsors(request):
+    from apps.hotspot.models import Sponsorship
+
+    if request.method == "GET":
+        return Response([sponsor_json(s) for s in Sponsorship.objects.select_related("plan").prefetch_related("sites")])
+    d = request.data
+    plan = Plan.objects.filter(code=d.get("plan", ""), is_hotspot=True).first()
+    name, message = str(d.get("name", "")).strip()[:80], str(d.get("message", "")).strip()[:160]
+    if not plan or not name or not message or not d.get("starts_on") or not d.get("ends_on"):
+        return Response({"detail": "Sponsor name, message, free package and dates are required"}, status=400)
+    try:
+        sp = Sponsorship.objects.create(
+            name=name, message=message, link=str(d.get("link", ""))[:200], plan=plan,
+            max_claims=int(d.get("max_claims") or 500), price_per_claim=Decimal(str(d.get("price_per_claim") or 5)),
+            starts_on=d["starts_on"], ends_on=d["ends_on"])
+    except Exception:
+        return Response({"detail": "Check the numbers and dates"}, status=400)
+    if d.get("sites"):
+        sp.sites.set(Site.objects.filter(pk__in=d.get("sites")))
+    audit("staff.sponsor_created", name, {"plan": plan.code, "max": sp.max_claims}, actor=request.user)
+    return Response(sponsor_json(sp), status=201)
+
+
+@api_view(["PATCH"])
+@permission_classes([Admin])
+def sponsor_detail(request, sponsor_id):
+    from apps.hotspot.models import Sponsorship
+
+    sp = Sponsorship.objects.filter(pk=sponsor_id).first()
+    if not sp:
+        return Response(status=404)
+    if "is_active" in request.data:
+        sp.is_active = bool(request.data["is_active"])
+    if request.data.get("add_claims"):
+        sp.max_claims += max(0, int(request.data["add_claims"]))
+    sp.save()
+    return Response(sponsor_json(sp))
+
+
+# ---------- Equipment on instalments (staff) ----------
+
+@api_view(["GET", "POST"])
+@permission_classes([Finance])
+def customer_equipment(request, customer_id):
+    from apps.billing.services import create_equipment_plan
+    from apps.customers.views_more import equipment_json
+
+    c = Customer.objects.filter(pk=customer_id).first()
+    if not c:
+        return Response(status=404)
+    if request.method == "POST":
+        try:
+            ep = create_equipment_plan(c, str(request.data.get("item", "Router")), request.data.get("total"),
+                                       request.data.get("months") or 0, request.data.get("deposit") or 0, actor=request.user)
+        except (ValueError, TypeError, ArithmeticError) as exc:
+            return Response({"detail": str(exc) or "Check the numbers"}, status=400)
+        audit("staff.equipment_plan", c.account_number, {"item": ep.item, "total": str(ep.total)}, actor=request.user)
+        return Response(equipment_json(ep), status=201)
+    return Response([equipment_json(e) for e in c.equipment_plans.order_by("-created_at")])
+
+
+@api_view(["GET"])
+@permission_classes([Finance])
+def equipment_overview(request):
+    from apps.billing.models import EquipmentPlan
+    from apps.customers.views_more import equipment_json
+
+    rows = []
+    today = timezone.localdate()
+    for ep in EquipmentPlan.objects.select_related("customer").order_by("next_due"):
+        r = equipment_json(ep)
+        r.update(customer=ep.customer.full_name, account=ep.customer.account_number, customer_id=ep.customer_id,
+                 overdue=ep.status == "active" and ep.next_due < today)
+        rows.append(r)
+    active = [r for r in rows if r["status"] == "active"]
+    return Response({"plans": rows, "outstanding": sum((r["balance"] for r in active), Decimal(0)),
+                     "overdue": sum(1 for r in active if r["overdue"]), "active": len(active)})

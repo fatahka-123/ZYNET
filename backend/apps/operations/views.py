@@ -1,5 +1,9 @@
 """Technician app API."""
+from datetime import timedelta
+
 from django.db import transaction
+from django.db.models import Avg
+from django.utils import timezone
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -23,7 +27,7 @@ def job_json(j):
         "address": j.address, "lat": j.latitude, "lng": j.longitude, "plan": j.plan and j.plan.name,
         "site": j.site and j.site.name, "notes": j.notes, "signal_dbm": j.signal_dbm, "ccq_percent": j.ccq_percent,
         "cpe": j.cpe and j.cpe.serial, "router": j.router and j.router.serial, "ticket_id": j.ticket_id,
-        "photos": j.photos.count(),
+        "photos": j.photos.count(), "completed_at": j.completed_at,
     }
 
 
@@ -37,10 +41,75 @@ def _job_for(request, job_id):
 @api_view(["GET"])
 @permission_classes([Tech])
 def my_jobs(request):
-    qs = InstallationJob.objects.select_related("customer", "plan", "site").exclude(status__in=["done", "cancelled"])
-    if request.user.role == "technician":
-        qs = qs.filter(technician=request.user)
+    """?view=open (default) | done | pool (unassigned jobs anyone can claim)."""
+    view = request.query_params.get("view", "open")
+    qs = InstallationJob.objects.select_related("customer", "plan", "site")
+    if view == "pool":
+        qs = qs.filter(technician__isnull=True, status=InstallationJob.Status.NEW)
+    elif view == "done":
+        qs = qs.filter(status=InstallationJob.Status.DONE).order_by("-completed_at")
+        if request.user.role == "technician":
+            qs = qs.filter(technician=request.user)
+        qs = qs[:50]
+    else:
+        qs = qs.exclude(status__in=["done", "cancelled"])
+        if request.user.role == "technician":
+            qs = qs.filter(technician=request.user)
     return Response([job_json(j) for j in qs[:100]])
+
+
+@api_view(["POST"])
+@permission_classes([Tech])
+def job_claim(request, job_id):
+    """Pick up an unassigned job from the pool (first to tap gets it)."""
+    with transaction.atomic():
+        j = InstallationJob.objects.select_for_update().filter(pk=job_id, technician__isnull=True,
+                                                                 status=InstallationJob.Status.NEW).first()
+        if not j:
+            return Response({"detail": "Someone else already took this job"}, status=409)
+        j.technician, j.status = request.user, InstallationJob.Status.ASSIGNED
+        j.save(update_fields=["technician", "status"])
+    audit("job.claimed", f"job:{j.pk}", {}, actor=request.user)
+    return Response(job_json(j))
+
+
+@api_view(["GET"])
+@permission_classes([Tech])
+def job_live(request, job_id):
+    """After installing: is the customer actually online, and how fast?"""
+    from apps.network.models import LiveSession
+
+    j = _job_for(request, job_id)
+    if not j:
+        return Response(status=404)
+    sub = getattr(j.customer, "subscription", None)
+    s = LiveSession.objects.filter(customer=j.customer, kind="pppoe").order_by("-updated_at").first()
+    fresh = bool(s and s.updated_at >= timezone.now() - timedelta(minutes=10))
+    return Response({
+        "online": fresh, "ip": s and s.ip_address, "down_mbps": round((s.rate_down_kbps if s else 0) / 1000, 1),
+        "up_mbps": round((s.rate_up_kbps if s else 0) / 1000, 1), "plan_mbps": s and s.plan_down_mbps,
+        "subscription": sub.status if sub else "none", "expires_at": sub and sub.expires_at,
+        "pppoe_username": sub and sub.pppoe_username,
+    })
+
+
+@api_view(["GET"])
+@permission_classes([Tech])
+def summary(request):
+    now = timezone.localtime()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week = today - timedelta(days=today.weekday())
+    mine = InstallationJob.objects.filter(technician=request.user)
+    done_week = mine.filter(status="done", completed_at__gte=week)
+    return Response({
+        "open": mine.exclude(status__in=["done", "cancelled"]).count(),
+        "today": mine.exclude(status__in=["done", "cancelled"]).filter(scheduled_for__lt=today + timedelta(days=1)).count(),
+        "done_today": mine.filter(status="done", completed_at__gte=today).count(),
+        "done_week": done_week.count(),
+        "avg_signal_week": round(done_week.aggregate(a=Avg("signal_dbm"))["a"] or 0) or None,
+        "pool": InstallationJob.objects.filter(technician__isnull=True, status="new").count(),
+        "devices_held": Device.objects.filter(holder=request.user).count(),
+    })
 
 
 @api_view(["GET", "PATCH"])

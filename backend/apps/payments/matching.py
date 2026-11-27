@@ -118,6 +118,8 @@ def process_payment(payment_id, assigned_customer=None, actor=None):
         return payment
     req = payment.request
 
+    if req and req.purpose == PaymentRequest.Purpose.AGENT_FLOAT and req.agent_id:
+        return _process_agent_float(payment, req)
     if (req and req.purpose == PaymentRequest.Purpose.HOTSPOT) or (
         not req and not assigned_customer and is_hotspot_reference(payment.reference)
     ):
@@ -174,6 +176,11 @@ def _apply_purpose(customer, payment, req):
         f"Received KSh {payment.amount:,.0f} (ref {payment.provider_txn_id}). Thank you!",
         dedupe_key=f"pay:{payment.pk}",
     )
+    from apps.billing.services import collect_instalments
+
+    if req and req.purpose == PaymentRequest.Purpose.EQUIPMENT:
+        collect_instalments(customer=customer, force=True)
+        return
     if req and req.purpose == PaymentRequest.Purpose.UPGRADE and req.plan:
         sub = Subscription.objects.get(customer=customer)
         apply_upgrade(sub, req.plan)
@@ -185,6 +192,23 @@ def _apply_purpose(customer, payment, req):
     if plan:
         get_or_create_subscription(customer, plan)
     activate_from_wallet(customer, plan)
+    collect_instalments(customer=customer)  # any money left over pays a due equipment instalment
+
+
+def _process_agent_float(payment, req):
+    """Agent paid by M-Pesa to load float: credit it instantly so they can keep selling."""
+    from apps.agents.models import Agent, AgentSale
+
+    agent = Agent.objects.select_for_update().get(pk=req.agent_id)
+    agent.float_balance += payment.amount
+    agent.save(update_fields=["float_balance"])
+    AgentSale.objects.create(agent=agent, kind="float_topup", amount=payment.amount, reference=payment.provider_txn_id)
+    payment.status, payment.processed_at, payment.note = Payment.Status.PROCESSED, timezone.now(), f"Agent float: {agent.business_name}"
+    payment.save()
+    req.status = PaymentRequest.Status.PAID
+    req.save(update_fields=["status", "updated_at"])
+    audit("agent.float_paid", agent.business_name, {"amount": str(payment.amount)})
+    return payment
 
 
 def _process_hotspot(payment, req):
@@ -202,7 +226,12 @@ def _process_hotspot(payment, req):
     gift_to = req.recipient_phone if req and req.recipient_phone else ""
     phone = gift_to or payer
     voucher, code = create_voucher(plan, buyer_phone=phone, buyer=req.customer if req else None,
-                                   sold_via="gift" if gift_to else "mpesa")
+                                   sold_via="gift" if gift_to else ("auto_topup" if req and req.renews_voucher_id else "mpesa"))
+    if req and (req.auto_topup or req.renews_voucher_id):
+        voucher.auto_topup = req.auto_topup
+        if req.renews_voucher_id and req.renews_voucher.mac_address:
+            voucher.mac_address = req.renews_voucher.mac_address  # same device, ready to continue
+        voucher.save(update_fields=["auto_topup", "mac_address"])
     if req and req.coupon_id:
         record_redemption(req.coupon, req.discount, phone=phone)
     if phone:
@@ -214,6 +243,9 @@ def _process_hotspot(payment, req):
                                            "and enter it on the Zynet Wi-Fi page. Works on one device only.")
                 if payer:
                     _sms_backend().send(payer, f"Your Zynet Wi-Fi gift ({plan.name}) was sent to {gift_to[:5]}****{gift_to[-3:]}.")
+            elif req and req.renews_voucher_id:
+                _sms_backend().send(phone, f"Zynet Wi-Fi auto top-up: your next code is {code} ({plan.name}). "
+                                           "Enter it on the Zynet Wi-Fi page when your current package finishes.")
             else:
                 _sms_backend().send(phone, f"Zynet Wi-Fi code: {code}. Enter it on the Zynet Wi-Fi page to start your {plan.name} package. Works on one device only; don't share it.")
         except Exception:

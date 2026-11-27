@@ -74,7 +74,27 @@ def start_customer_payment(customer, purpose, plan=None, coupon_code="", phone=N
     return ("failed" if req.status == PaymentRequest.Status.FAILED else "pending"), req
 
 
-def start_hotspot_purchase(phone, plan, mac_address="", coupon_code="", recipient_phone=""):
+def start_equipment_payment(customer, plan_id, phone=None):
+    from apps.billing.models import EquipmentPlan
+
+    ep = EquipmentPlan.objects.get(pk=plan_id, customer=customer, status=EquipmentPlan.Status.ACTIVE)
+    amount = min(ep.monthly, ep.balance)
+    req = PaymentRequest.objects.create(customer=customer, phone=phone or customer.phone,
+                                        purpose=PaymentRequest.Purpose.EQUIPMENT, amount=max(amount, MIN_STK_AMOUNT))
+    audit("payment.requested", customer.account_number, {"purpose": "equipment", "amount": str(req.amount)})
+    _send_stk(req, customer.account_number, "Equipment")
+    return req
+
+
+def start_agent_float(agent, amount, phone):
+    req = PaymentRequest.objects.create(phone=phone, purpose=PaymentRequest.Purpose.AGENT_FLOAT, agent=agent,
+                                        amount=Decimal(amount).quantize(Decimal("1")))
+    audit("agent.float_requested", agent.business_name, {"amount": str(req.amount)})
+    _send_stk(req, f"FLOAT{agent.pk}", "Zynet float")
+    return req
+
+
+def start_hotspot_purchase(phone, plan, mac_address="", coupon_code="", recipient_phone="", auto_topup=False, renews_voucher=None):
     from apps.hotspot.services import hotspot_price
 
     if not plan.is_hotspot:
@@ -85,6 +105,7 @@ def start_hotspot_purchase(phone, plan, mac_address="", coupon_code="", recipien
     req = PaymentRequest.objects.create(
         phone=phone, purpose=PaymentRequest.Purpose.HOTSPOT, plan=plan, amount=max(price, MIN_STK_AMOUNT),
         coupon=coupon, discount=discount, mac_address=mac_address, recipient_phone=recipient_phone or "",
+        auto_topup=bool(auto_topup) and not recipient_phone, renews_voucher=renews_voucher,
     )
     _send_stk(req, settings.ISP["HOTSPOT_ACCOUNT"], "Wi-Fi")
     return req

@@ -80,3 +80,34 @@ class PauseRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class EquipmentPlan(models.Model):
+    """Router or outdoor unit paid off in monthly instalments, collected automatically from the wallet."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Paying"
+        PAID = "paid", "Fully paid"
+        CANCELLED = "cancelled", "Cancelled"
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="equipment_plans")
+    item = models.CharField(max_length=80)
+    total = models.DecimalField(max_digits=10, decimal_places=2)
+    deposit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    months = models.PositiveIntegerField()
+    paid = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    next_due = models.DateField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE, db_index=True)
+    reminded_for = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def monthly(self):
+        from decimal import ROUND_UP, Decimal
+
+        return ((self.total - self.deposit) / self.months).quantize(Decimal("1"), rounding=ROUND_UP)
+
+    @property
+    def balance(self):
+        return max(self.total - self.paid, 0)

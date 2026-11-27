@@ -1,8 +1,25 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { useApi, Spinner, StatusPill } from "@/components/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
+import { cachedGet, sendOrQueue, useOnline } from "@/lib/offline";
+
+/** After the install: is the customer really online, and at what speed? Reads the router's live session. */
+function LiveCheck({ id }: { id: string }) {
+  const [r, setR] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const check = async () => { setBusy(true); try { setR(await api(`tech/jobs/${id}/live/`)); } catch {} finally { setBusy(false); } };
+  return (
+    <div className="panel stack">
+      <div className="row between"><strong>Is the customer online?</strong><button type="button" className="btn ghost small" onClick={check} disabled={busy}>{busy ? "Checking…" : r ? "Check again" : "Check now"}</button></div>
+      {r && (r.online
+        ? <div className="alert ok">Online at {r.ip}. Right now {r.down_mbps} Mbps down, {r.up_mbps} Mbps up{r.plan_mbps ? ` (plan ${r.plan_mbps} Mbps)` : ""}.</div>
+        : <div className="alert bad">Not online yet. Subscription: {r.subscription}. Check the router has PPPoE user <strong>{r.pppoe_username || "(created on completion)"}</strong> and the cable to the outdoor unit.</div>)}
+      <small>Runs a speed test in the customer's app too: open Zynet, then Network Doctor.</small>
+    </div>
+  );
+}
 
 /** Signal quality bands for 5 GHz CPEs (dBm): the meter turns bright when aiming is good enough. */
 function AlignmentMeter() {
@@ -27,17 +44,28 @@ function AlignmentMeter() {
 export default function JobDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data: j, reload } = useApi<any>(`tech/jobs/${id}/`);
+  const [j, setJ] = useState<any>(null);
+  const [stale, setStale] = useState(false);
+  const reload = useCallback(() => cachedGet(`tech/jobs/${id}/`).then((r) => { setJ(r.data); setStale(r.stale); }).catch(() => {}), [id]);
+  useEffect(() => { reload(); }, [reload]);
+  const online = useOnline(reload);
   const [f, setF] = useState({ cpe_serial: "", router_serial: "", signal_dbm: "", ccq_percent: "", notes: "" });
   const [photos, setPhotos] = useState<File[]>([]);
   const [msg, setMsg] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   if (!j) return <Spinner />;
 
-  const setStatus = async (status: string) => { await api(`tech/jobs/${id}/`, { method: "PATCH", body: { status } }); reload(); };
+  const setStatus = async (status: string) => {
+    const sent = await sendOrQueue(`tech/jobs/${id}/`, "PATCH", { status });
+    setJ({ ...j, status });
+    setNote(sent ? "" : "Saved. It will be sent when you have signal.");
+    if (sent) reload();
+  };
   async function complete(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg("");
+    if (!online) { setBusy(false); setMsg("You're offline. Completing needs signal because it switches the customer on. Your entries stay here."); return; }
     const form = new FormData();
     Object.entries(f).forEach(([k, v]) => v && form.append(k, v));
     photos.forEach((p) => form.append("photos", p));
@@ -47,10 +75,15 @@ export default function JobDetail() {
 
   return (
     <div className="stack" style={{ ["--gap" as any]: "1.25rem", maxWidth: 640 }}>
+      {(!online || stale) && <div className="alert offline-banner">No signal. You can still read this job and mark "on the way" or "arrived"; it syncs later.</div>}
       <div className="row between"><h1 style={{ fontSize: "1.7rem", margin: 0 }}>Job #{j.id}</h1><StatusPill status={j.status} /></div>
       <div className="panel stack" style={{ ["--gap" as any]: "0.35rem" }}>
         <strong>{j.customer.name} ({j.customer.account_number})</strong>
-        <a href={`tel:+${j.customer.phone}`}>Call {j.customer.phone}</a>
+        <div className="row">
+          <a className="btn ghost small" href={`tel:+${j.customer.phone}`}>Call</a>
+          <a className="btn ghost small" href={`sms:+${j.customer.phone}?body=${encodeURIComponent("Hello, this is your Zynet technician. ")}`}>Text</a>
+          <a className="btn ghost small" href={`https://wa.me/${j.customer.phone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        </div>
         <span>{j.address}</span>
         {j.lat && <a href={`https://www.google.com/maps/dir/?api=1&destination=${j.lat},${j.lng}`} target="_blank" rel="noopener noreferrer">Navigate with Google Maps</a>}
         {j.plan && <small>Plan: {j.plan}. Tower: {j.site || "confirm on site"}.</small>}
@@ -62,7 +95,9 @@ export default function JobDetail() {
           <button className="btn ghost" onClick={() => setStatus("on_site")}>I've arrived</button>
         </div>
       )}
+      {note && <div className="alert" aria-live="polite">{note}</div>}
       <AlignmentMeter />
+      <LiveCheck id={id} />
       <form className="panel stack" onSubmit={complete}>
         <strong>Complete the job</strong>
         <label className="field"><span>Outdoor CPE serial (scan the QR or type)</span><input value={f.cpe_serial} onChange={set("cpe_serial")} /></label>

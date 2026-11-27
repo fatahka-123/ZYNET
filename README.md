@@ -77,3 +77,8 @@ duplicate-proof payments, hardened uploads, strict browser security headers, an 
 and a locked-down router. Every push runs tests, a Django production check and a security scan (`.github/workflows/ci.yml`).
 
 **Never commit `.env` files or real keys.** This repository is public; consider making it private in GitHub settings.
+
+
+## Going live
+
+Step-by-step server setup with automatic HTTPS: [docs/DEPLOY.md](docs/DEPLOY.md).

@@ -298,3 +298,16 @@ input[type="range"] { accent-color: var(--accent); min-height: 32px; padding: 0;
 
 .pkg { position: relative; }
 .pkg-tag { position: absolute; top: -9px; right: 10px; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--glow); color: #04182c; }
+.chip { padding: 0.45rem 0.9rem; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; min-height: 38px; }
+.chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.offline-banner { position: sticky; top: 0; z-index: 5; }
+.sponsor { border: 1.5px dashed var(--accent); background: color-mix(in srgb, var(--glow) 8%, var(--surface)); }
+.progress { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); }
+@media (max-width: 860px) {
+  .staff aside { align-items: center; }
+  .staff aside a { flex: none; }
+  .staff aside .nav-group { display: none; }
+}
+.check input { flex: none; }

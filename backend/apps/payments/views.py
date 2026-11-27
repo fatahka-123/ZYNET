@@ -94,6 +94,7 @@ class HotspotInput(serializers.Serializer):
     mac = serializers.RegexField(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$", required=False, allow_blank=True)
     coupon = serializers.CharField(required=False, allow_blank=True, max_length=30)
     send_to = serializers.CharField(required=False, allow_blank=True, max_length=15)
+    auto_topup = serializers.BooleanField(required=False, default=False)
 
 
 @api_view(["POST"])
@@ -112,7 +113,8 @@ def hotspot_buy(request):
         if not recipient:
             return Response({"detail": "Enter a valid phone number to send the gift to"}, status=400)
     try:
-        req = services.start_hotspot_purchase(phone, d["plan"], d.get("mac", ""), d.get("coupon", ""), recipient)
+        req = services.start_hotspot_purchase(phone, d["plan"], d.get("mac", ""), d.get("coupon", ""), recipient,
+                                              auto_topup=d.get("auto_topup", False))
     except (ValueError, CouponError) as exc:
         return Response({"detail": str(exc)}, status=400)
     if req.status == PaymentRequest.Status.FAILED:

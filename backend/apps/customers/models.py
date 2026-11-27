@@ -91,6 +91,7 @@ class WalletEntry(models.Model):
         ADJUSTMENT = "adjustment", "Manual adjustment"
         LOAN = "loan", "Borrow-a-day repayment"
         REFERRAL = "referral", "Referral reward"
+        EQUIPMENT = "equipment", "Equipment instalment"
 
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="wallet_entries")
     amount = models.DecimalField(max_digits=12, decimal_places=2)

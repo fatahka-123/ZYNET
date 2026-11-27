@@ -1,4 +1,4 @@
-# Zynet: whole platform on one server. Put Nginx or Cloudflare with HTTPS in front of "web" and "api".
+# Zynet: whole platform on one server. Caddy gets free HTTPS certificates automatically (see docs/DEPLOY.md).
 services:
   db:
     image: postgres:17
@@ -40,4 +40,11 @@ services:
     depends_on: [db]
     ports: ["10.255.0.2:1812:1812/udp", "10.255.0.2:1813:1813/udp"]   # only on the WireGuard interface
     restart: unless-stopped
-volumes: { pgdata: {}, media: {} }
+  caddy:
+    image: caddy:2
+    depends_on: [web]
+    ports: ["80:80", "443:443"]
+    environment: { ZYNET_DOMAIN: "${ZYNET_DOMAIN:-zynet.co.ke}" }
+    volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
+    restart: unless-stopped
+volumes: { pgdata: {}, media: {}, caddy_data: {}, caddy_config: {} }

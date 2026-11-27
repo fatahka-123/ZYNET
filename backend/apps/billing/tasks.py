@@ -30,3 +30,8 @@ def offpeak_boost_end():
 @shared_task
 def start_due_pauses():
     return services.start_due_pauses()
+
+
+@shared_task
+def collect_instalments():
+    return services.collect_instalments()
