@@ -1,0 +1,27 @@
+// Zynet on Cloudflare: one Worker in front of one Container that runs the whole platform
+// (website, customer app, hotspot portal, agent, technician and admin apps, Django API and background jobs).
+// The container image is the same one-container build used for Render (../Dockerfile.render).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zynet",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "ZynetApp",
+      "image": "../Dockerfile.render",
+      "image_build_context": "..",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "ZYNET_APP", "class_name": "ZynetApp" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ZynetApp"] }],
+  "vars": {
+    // "1" fills the system with demo customers, sites and sales (preview mode). Set to "0" for real use.
+    "DEMO_DATA": "1"
+  }
+}
