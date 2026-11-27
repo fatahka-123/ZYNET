@@ -104,3 +104,25 @@ Before real customers use it: set `DEMO_DATA` to `0`, delete or change the demo 
 in the service's Environment tab. Free Render services sleep after 15 minutes idle (the first visit takes about a minute to wake),
 and the preview keeps data in a file inside the app that resets to demo data on restart. For real use, add a Postgres
 database (set the DATABASE_* variables) or use the server setup above.
+
+## Cloudflare (everything on Cloudflare Containers)
+
+`cloudflare/` runs the whole platform (website, customer, agent, technician and admin apps, the API and background
+jobs) on Cloudflare: a Worker in front of one Cloudflare Container built from `Dockerfile.render`.
+
+- Needs the **Workers Paid plan** (USD 5/month) because Containers are not on the free plan.
+- Data lives in SQLite inside the container, like the Render preview: it resets to demo data when the container
+  restarts. For real customers add a Postgres database and set the `DATABASE_*` values as Worker secrets.
+- The container sleeps after 20 idle minutes; the next visit wakes it in about 30 to 60 seconds.
+
+Connect it once in the Cloudflare dashboard: **Workers & Pages → Create → Import a repository → fatahka-123/ZYNET**, then:
+
+| Setting | Value |
+|---|---|
+| Project name | `zynet` |
+| Root directory | `/` |
+| Build command | `cd cloudflare && npm ci` |
+| Deploy command | `cd cloudflare && npx wrangler deploy` |
+
+Every push to `main` redeploys. Payment, SMS and email keys go in the Worker's **Settings → Variables and Secrets**
+using the same names as `backend/.env.example` (the list the Worker forwards is in `cloudflare/src/index.ts`).

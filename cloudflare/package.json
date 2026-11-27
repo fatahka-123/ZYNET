@@ -1,0 +1,17 @@
+{
+  "name": "zynet-cloudflare",
+  "private": true,
+  "description": "Runs the whole Zynet platform (website, customer, agent, technician and admin apps, and the API) on Cloudflare Containers",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.3.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.169.0"
+  }
+}

@@ -14,3 +14,5 @@ frontend/.next/
 frontend/tsconfig.tsbuildinfo
 # os
 .DS_Store
+cloudflare/node_modules/
+cloudflare/.wrangler/
