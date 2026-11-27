@@ -7,7 +7,7 @@ export default function Rewards() {
   const { data, loading } = useApi<any>("referrals/");
   const [copied, setCopied] = useState(false);
   if (loading || !data) return <Spinner />;
-  const text = `Join me on Zynet, Starlink-fast home internet. Use my code ${data.code} and get ${ksh(data.friend_gets)} off: ${data.link}`;
+  const text = `Join me on Zynet, fast unlimited home internet. Use my code ${data.code} and get ${ksh(data.friend_gets)} off: ${data.link}`;
   async function share() {
     if (navigator.share) { try { await navigator.share({ title: "Zynet", text }); } catch {} }
     else { await navigator.clipboard.writeText(text); setCopied(true); }

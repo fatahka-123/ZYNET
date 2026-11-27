@@ -181,8 +181,8 @@ def diagnose(customer, now=None):
         latency, loss = stats.get("latency_ms"), stats.get("packet_loss_pct")
         if latency is not None:
             bad = float(latency) > 120 or float(loss or 0) > 2
-            checks.append(("starlink", "warn" if bad else "ok",
-                           f"Satellite link: {latency} ms latency, {loss or 0}% packet loss."
+            checks.append(("uplink", "warn" if bad else "ok",
+                           f"Internet link: {latency} ms latency, {loss or 0}% packet loss."
                            + (" This is higher than normal; we're watching it." if bad else "")))
         if Incident.objects.filter(status=Incident.Status.OPEN, sites=site).exists():
             checks.append(("incident", "fail", "There is an ongoing outage in your area. You'll get an SMS when it's fixed, plus credit for downtime."))

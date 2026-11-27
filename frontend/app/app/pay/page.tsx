@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/MeContext";
+import BankClaim from "@/components/BankClaim";
 import PaySheet from "@/components/PaySheet";
 import { Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -34,6 +35,7 @@ export default function Pay() {
         <p>M-Pesa, Lipa na M-Pesa, Paybill <strong>{me.how_to_pay.paybill}</strong>, account <strong>{me.account_number}</strong>.</p>
         <p className="muted">From a bank app, choose "Pay to M-Pesa Paybill" with the same details. For a bank transfer, use <strong>{me.account_number}</strong> as the reference. Every method is recognised automatically.</p>
       </div>
+      <BankClaim onVerified={reload} />
       <div className="panel stack">
         <h3>Someone paying for you?</h3>
         <p className="muted">Share your account number, or send them this link. Several people can each pay a share.</p>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 
-const names: Record<string, string> = { account: "Your plan", tower: "Our tower", starlink: "Satellite link", incident: "Outages nearby" };
+const names: Record<string, string> = { account: "Your plan", tower: "Our tower", uplink: "Internet link", incident: "Outages nearby" };
 
 export default function Doctor() {
   const [res, setRes] = useState<any>(null);
@@ -17,7 +17,7 @@ export default function Doctor() {
   return (
     <div className="stack">
       <h1 style={{ fontSize: "1.8rem" }}>Network Doctor</h1>
-      <p className="muted">Checks your plan, the tower that serves you, the Starlink link and any outages, in about two seconds.</p>
+      <p className="muted">Checks your plan, the tower that serves you, our internet link and any outages, in about two seconds.</p>
       <button className="btn accent block" onClick={run} disabled={busy}>{busy ? "Checking…" : res ? "Check again" : "Diagnose my internet"}</button>
       {err && <div className="alert bad">{err}</div>}
       {res && (

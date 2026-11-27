@@ -10,6 +10,7 @@ Every idea from the original plan, the innovation list and later requests, and w
 | M-Pesa STK Push with server-side confirmation | Built, needs Daraja keys | `backend/apps/payments` |
 | M-Pesa Paybill (C2B) with account-number validation | Built, needs Daraja keys | `payments/views.py` |
 | Bank payments auto-identified (bank app → Paybill, bank webhooks, CSV statements) | Built | `payments/matching.py` |
+| Customer enters bank transaction ID + amount: verified instantly (payment already received, or bank API), else auto-matched when the bank's notice arrives | Built + tested; bank API needs `BANK_VERIFY_URL` | `claim_bank_payment`, `/app/pay` |
 | Card / gateway payments (Paystack-style webhook) | Built, needs gateway account | `payments/views.py` |
 | Agent cash payments | Built | `apps/agents` |
 | Matching engine: request, account number, phone, learned family phones and bank names, unmatched queue | Built | `payments/matching.py` |
@@ -33,6 +34,8 @@ Every idea from the original plan, the innovation list and later requests, and w
 | Feature | Status | Where |
 |---|---|---|
 | Data packages from KSh 10 (data + speed + validity), "Zynet Wi-Fi" entry icon | Built | `/hotspot`, `seed_plans` |
+| Pay, then the one-time code is sent only by SMS to the paying number; enter it to activate | Built + tested | `/hotspot`, `CodeEntry` |
+| QR posters per hotspot and QR voucher cards (scan opens the Wi-Fi page, code filled in) | Built | `/admin/qr`, `/admin/catalogue` |
 | One-time codes locked to the first device (MAC + Simultaneous-Use in RADIUS): can't be shared | Built + tested | `hotspot/services.py`, `network/radius.py` |
 | Data limit enforced by the router (Mikrotik-Total-Limit) | Built, needs RADIUS | `network/radius.py` |
 | "Almost finished" (80% used or 15 min left) and "finished" SMS, live data-left meter with Buy more | Built + tested | `apply_voucher_usage`, `HotspotSession` |

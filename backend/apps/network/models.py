@@ -11,7 +11,7 @@ class Site(models.Model):
     """A network location: core site, tower or hotspot."""
 
     class Kind(models.TextChoices):
-        CORE = "core", "Core (Starlink + core router)"
+        CORE = "core", "Core site (uplink + core router)"
         TOWER = "tower", "Tower / sector"
         HOTSPOT = "hotspot", "Public hotspot"
 

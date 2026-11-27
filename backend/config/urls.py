@@ -67,6 +67,7 @@ urlpatterns = [
     path("api/payments/bank/webhook/", p.bank_webhook),
     path("api/payments/card/webhook/", p.card_webhook),
     path("api/payments/bank/statement/", p.bank_statement_upload),
+    path("api/payments/bank/claim/", p.bank_claim),
     path("api/payments/unmatched/", p.unmatched_list),
     path("api/payments/unmatched/<int:payment_id>/assign/", p.unmatched_assign),
     # ---- hotspot ----

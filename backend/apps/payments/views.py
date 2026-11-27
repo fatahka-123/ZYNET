@@ -121,19 +121,11 @@ hotspot_buy.cls.throttle_scope = "payment"
 @permission_classes([AllowAny])
 @throttle_classes([ScopedRateThrottle])
 def hotspot_status(request, reference):
-    """The captive portal polls this. The voucher code is shown once, then wiped."""
-    with transaction.atomic():
-        req = PaymentRequest.objects.select_for_update().filter(
-            reference=reference, purpose=PaymentRequest.Purpose.HOTSPOT
-        ).first()
-        if not req:
-            return Response(status=404)
-        body = {"status": req.status}
-        code = req.result.pop("code", None)
-        if code:
-            body["code"] = code
-            req.save(update_fields=["result"])
-    return Response(body)
+    """The Wi-Fi page polls this. The code itself is only ever sent by SMS to the number that paid."""
+    req = PaymentRequest.objects.filter(reference=reference, purpose=PaymentRequest.Purpose.HOTSPOT).first()
+    if not req:
+        return Response(status=404)
+    return Response({"status": req.status, "sent_to": req.phone[:5] + "****" + req.phone[-3:] if req.phone else ""})
 
 
 hotspot_status.cls.throttle_scope = "voucher"
@@ -340,3 +332,25 @@ def unmatched_assign(request, payment_id):
         return Response(status=404)
     process_payment(payment.pk, assigned_customer=customer, actor=request.user)
     return Response({"status": "processed", "customer": customer.account_number})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsCustomer])
+@throttle_classes([ScopedRateThrottle])
+def bank_claim(request):
+    """Home customers who paid by bank enter the transaction ID for instant verification."""
+    from .matching import claim_bank_payment
+    from .models import PaymentClaim
+
+    c = request.user.customer
+    if request.method == "GET":
+        return Response([{"txn_id": x.txn_id, "amount": x.amount, "status": x.status, "note": x.note, "at": x.created_at}
+                         for x in PaymentClaim.objects.filter(customer=c)[:10]])
+    try:
+        claim, message = claim_bank_payment(c, request.data.get("txn_id"), request.data.get("amount"))
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response({"status": claim.status if claim else "verified", "message": message})
+
+
+bank_claim.cls.throttle_scope = "payment"

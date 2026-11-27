@@ -1,7 +1,7 @@
 export const THEMES = [
   { id: "auto", name: "Auto", note: "Follows your phone", swatch: ["#F3F7FC", "#070C18"] },
   { id: "daylight", name: "Daylight", note: "Clean and bright", swatch: ["#F3F7FC", "#1672C4"] },
-  { id: "midnight", name: "Midnight", note: "Zynet night sky", swatch: ["#070C18", "#3FC9EE"] },
+  { id: "midnight", name: "Midnight", note: "Zynet night", swatch: ["#070C18", "#3FC9EE"] },
   { id: "savanna", name: "Savanna", note: "Warm earth tones", swatch: ["#FBF5EA", "#9A4A12"] },
   { id: "forest", name: "Forest", note: "Calm greens", swatch: ["#F1F7F2", "#145A36"] },
   { id: "ocean", name: "Ocean", note: "Fresh coastal blues", swatch: ["#EEF9FA", "#0B5F73"] },

@@ -5,7 +5,7 @@ export const metadata = { title: "Help centre" };
 const faqs = [
   ["How do I pay?", "In the app tap Pay, or use M-Pesa: Lipa na M-Pesa, Paybill, then your Zynet account number (it starts with ZN). Bank apps can pay the same Paybill. Your line switches on automatically."],
   ["Someone else wants to pay for me", "They can use the Paybill with your account number, or the Pay for someone page. Several people can each pay a share; your plan starts once it's covered."],
-  ["My internet is slow", "Open the app and tap Diagnose my internet. It checks your account, our tower and the satellite link, and opens a ticket for you if the problem is ours."],
+  ["My internet is slow", "Open the app and tap Diagnose my internet. It checks your account, our tower and our internet link, and opens a ticket for you if the problem is ours."],
   ["I'm low on cash", "If you've renewed with us at least twice, you can borrow a day. It's repaid automatically from your next payment."],
   ["I'm travelling", "Pause your plan for up to 14 days a year from Settings. Your remaining days are kept."],
   ["What happens during an outage?", "You'll get an SMS when we know, and another when it's fixed. Outages longer than an hour are credited back to your plan automatically."],

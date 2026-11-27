@@ -6,7 +6,7 @@ import SWRegister from "@/components/SWRegister";
 
 export const metadata: Metadata = {
   title: { default: "Zynet: Beyond Connection", template: "%s · Zynet" },
-  description: "Starlink-powered home internet and Wi-Fi hotspots in Kenya. Pay with M-Pesa, get online in seconds.",
+  description: "Fast unlimited home internet and Wi-Fi hotspots in Kenya. Pay with M-Pesa, get online in seconds.",
   manifest: "/manifest.webmanifest",
   icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
   applicationName: "Zynet",

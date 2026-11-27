@@ -34,7 +34,7 @@ class HotspotTests(TestCase):
         self.hs = make_plan("hs-1d", 50, down=5, duration="day", hotspot=True)
 
     @patch("apps.payments.services.DarajaClient")
-    def test_hotspot_purchase_fully_automated(self, daraja):
+    def test_hotspot_purchase_code_by_sms_then_enter_to_activate(self, daraja):
         daraja.return_value.stk_push.return_value = "ws_HS_1"
         api = APIClient()
         r = api.post("/api/hotspot/buy/", {"phone": "0711000111", "plan": "hs-1d", "mac": "AA:BB:CC:DD:EE:FF"}, format="json")
@@ -43,14 +43,22 @@ class HotspotTests(TestCase):
         cb = {"Body": {"stkCallback": {"CheckoutRequestID": "ws_HS_1", "ResultCode": 0, "ResultDesc": "ok",
               "CallbackMetadata": {"Item": [{"Name": "Amount", "Value": 50}, {"Name": "MpesaReceiptNumber", "Value": "HS1"},
                                             {"Name": "PhoneNumber", "Value": 254711000111}]}}}}
-        api.post(f"/api/payments/mpesa/stk/callback/{TOKEN}/", cb, format="json")
+        with patch("apps.notifications.backends.ConsoleBackend.send") as send:
+            api.post(f"/api/payments/mpesa/stk/callback/{TOKEN}/", cb, format="json")
+            to, text = send.call_args[0]
+        self.assertEqual(to, "254711000111")
+        code = text.split("code: ")[1].split(".")[0]
+        status = api.get(f"/api/hotspot/status/{ref}/").json()
+        self.assertEqual(status["status"], "paid")
+        self.assertNotIn("code", status)  # the code only travels by SMS
         v = Voucher.objects.get()
-        self.assertEqual(v.status, "active")  # auto-logged-in by MAC
-        self.assertEqual(v.mac_address, "AA:BB:CC:DD:EE:FF")
-        first = api.get(f"/api/hotspot/status/{ref}/").json()
-        self.assertEqual(first["status"], "paid")
-        self.assertEqual(len(first["code"]), 10)
-        self.assertNotIn("code", api.get(f"/api/hotspot/status/{ref}/").json())  # shown once only
+        self.assertEqual(v.status, "unused")
+        r = api.post("/api/hotspot/login/", {"code": code, "mac": "AA:BB:CC:DD:EE:FF"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        v.refresh_from_db()
+        self.assertEqual(v.status, "active")
+        r = api.post("/api/hotspot/login/", {"code": code, "mac": "11:11:11:11:11:11"}, format="json")
+        self.assertEqual(r.status_code, 400)  # can't be reshared to another device
 
     def test_paybill_hotspot_account_creates_voucher(self):
         p, _ = ingest_payment("mpesa_c2b", "HSP1", "60", payer_phone="0711000222", reference="hotspot")

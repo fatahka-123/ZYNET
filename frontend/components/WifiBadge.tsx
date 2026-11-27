@@ -1,6 +1,6 @@
 import { Mark } from "./Logo";
 
-/** The "Zynet Wi-Fi" icon: the orbit mark with Wi-Fi waves, used as the hotspot entry point. */
+/** The "Zynet Wi-Fi" icon: the Zynet mark with Wi-Fi waves, used as the hotspot entry point. */
 export default function WifiBadge({ size = 56 }: { size?: number }) {
   return (
     <span style={{ position: "relative", display: "inline-grid", placeItems: "center", width: size * 1.6, height: size * 1.6,

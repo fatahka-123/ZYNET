@@ -2,7 +2,7 @@
 
 # Zynet: Beyond Connection
 
-A complete platform for a Starlink-powered internet provider in Kenya: the website, the customer app,
+A complete platform for Zynet, a home internet and Wi-Fi hotspot provider in Kenya: the website, the customer app,
 the hotspot portal, admin, technician and agent apps, the billing and automation backend, and the
 MikroTik CCR2004 + FreeRADIUS network configuration.
 

@@ -122,15 +122,22 @@ def update_voucher_usage():
     if not active:
         return 0
     with connections["radius"].cursor() as cur:
-        cur.execute("SELECT username, COALESCE(SUM(acctinputoctets + acctoutputoctets), 0) FROM radacct "
+        cur.execute("SELECT username, COALESCE(SUM(acctinputoctets + acctoutputoctets), 0), MAX(callingstationid) FROM radacct "
                     "WHERE acctstarttime > now() - interval '45 days' GROUP BY username")
         rows = cur.fetchall()
     n = 0
-    for username, total in rows:
+    for username, total, mac in rows:
         v = active.get(hash_code(username))
-        if v:
-            apply_voucher_usage(v, int(total) // 1_048_576)
-            n += 1
+        if not v:
+            continue
+        if mac and not v.mac_address:
+            # Code was entered without the device being known (e.g. from a QR card): lock it to the device now.
+            v.mac_address = str(mac).upper().replace("-", ":")[:17]
+            v.save(update_fields=["mac_address"])
+            radius().upsert_user(username, username, v.plan.rate_limit, v.expires_at, kind="hotspot",
+                                 data_limit_mb=v.remaining_mb if v.data_limit_mb else None, lock_mac=v.mac_address)
+        apply_voucher_usage(v, int(total) // 1_048_576)
+        n += 1
     return n
 
 

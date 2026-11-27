@@ -1,7 +1,7 @@
 /**
- * The Zynet logo, built from the brand artwork: two crossing orbits (blue to cyan),
- * two satellites and a glowing core, with the letter-spaced ZYNET wordmark.
- * Colours that would vanish on light backgrounds (the white satellite, the ice core)
+ * The Zynet logo, built from the brand artwork: two crossing rings (blue to cyan),
+ * two dots and a glowing core, with the letter-spaced ZYNET wordmark.
+ * Colours that would vanish on light backgrounds (the white dot, the ice core)
  * follow the theme through --logo-sat and --logo-core.
  * To use a raster file instead, set NEXT_PUBLIC_BRAND_LOGO=/brand/your-file.png.
  */

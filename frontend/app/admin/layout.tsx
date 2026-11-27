@@ -3,7 +3,7 @@ import StaffShell from "@/components/StaffShell";
 
 const links: [string, string][] = [
   ["/admin", "Overview"], ["/admin/customers", "Customers"], ["/admin/payments", "Payments"], ["/admin/tickets", "Support"], ["/admin/pauses", "Pause requests"],
-  ["/admin/network", "Network & outages"], ["/admin/jobs", "Field jobs"], ["/admin/catalogue", "Plans, coupons, vouchers"],
+  ["/admin/network", "Network & outages"], ["/admin/jobs", "Field jobs"], ["/admin/catalogue", "Plans, coupons, vouchers"], ["/admin/qr", "QR posters"],
   ["/admin/agents", "Agents"], ["/admin/analytics", "Analytics"], ["/admin/audit", "Audit log"],
 ];
 

@@ -43,6 +43,12 @@ def is_hotspot_reference(text):
 def identify_customer(payment):
     if payment.request_id and payment.request.customer_id:
         return payment.request.customer, "request"
+    from .models import PaymentClaim
+
+    claim = (PaymentClaim.objects.filter(provider=payment.provider, txn_id__iexact=payment.provider_txn_id,
+                                         amount=payment.amount, status="pending").select_related("customer").first())
+    if claim:
+        return claim.customer, "claimed_txn"
     acct = find_account_number(payment.reference)
     if acct:
         c = Customer.objects.filter(account_number__iexact=acct).first()
@@ -139,6 +145,7 @@ def process_payment(payment_id, assigned_customer=None, actor=None):
 
     payment.status, payment.processed_at = Payment.Status.PROCESSED, timezone.now()
     payment.save()
+    _close_claims(payment, customer)
     if reward_referral_if_first_payment(customer):
         from apps.billing.services import activate_from_wallet
 
@@ -175,7 +182,7 @@ def _apply_purpose(customer, payment, req):
 
 
 def _process_hotspot(payment, req):
-    from apps.hotspot.services import create_voucher, record_redemption, redeem_voucher
+    from apps.hotspot.services import create_voucher, record_redemption
     from apps.plans.models import Plan
 
     plan = req.plan if req else (
@@ -187,15 +194,13 @@ def _process_hotspot(payment, req):
         return payment
     phone = normalize_phone(payment.payer_phone) or (req.phone if req else "")
     voucher, code = create_voucher(plan, buyer_phone=phone, buyer=req.customer if req else None)
-    if req and req.mac_address:
-        redeem_voucher(code, req.mac_address)
     if req and req.coupon_id:
         record_redemption(req.coupon, req.discount, phone=phone)
     if phone:
         from apps.notifications.services import _sms_backend
 
         try:
-            _sms_backend().send(phone, f"Your Zynet Wi-Fi code: {code} ({plan.name}). It works on one device only and can't be shared. Valid {plan.hours} h from first use.")
+            _sms_backend().send(phone, f"Zynet Wi-Fi code: {code}. Enter it on the Zynet Wi-Fi page to start your {plan.name} package. Works on one device only; don't share it.")
         except Exception:
             log.exception("Voucher SMS failed")
     payment.status, payment.processed_at, payment.match_method = Payment.Status.PROCESSED, timezone.now(), "hotspot"
@@ -203,6 +208,73 @@ def _process_hotspot(payment, req):
     payment.save()
     if req:
         req.status = PaymentRequest.Status.PAID
-        req.result = {"voucher_id": voucher.pk, "code": code}
+        req.result = {"voucher_id": voucher.pk}  # the code itself only goes to the buyer's phone
         req.save(update_fields=["status", "result", "updated_at"])
     return payment
+
+
+def _close_claims(payment, customer):
+    from .models import PaymentClaim
+
+    for claim in PaymentClaim.objects.filter(provider=payment.provider, txn_id__iexact=payment.provider_txn_id, status="pending"):
+        if claim.customer_id == customer.pk:
+            claim.status, claim.payment, claim.resolved_at = "verified", payment, timezone.now()
+            claim.note = "Confirmed"
+        else:
+            claim.status, claim.resolved_at = "rejected", timezone.now()
+            claim.note = "This transaction belongs to another account"
+        claim.save()
+
+
+def claim_bank_payment(customer, txn_id, amount):
+    """
+    A home customer says "I paid by bank, here's the transaction ID". Returns (claim, message).
+    Verified at once if we already hold the payment or the bank's API confirms it; otherwise it waits
+    and is matched automatically when the bank's notice or statement arrives.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    from .bank_verify import verify_with_bank
+    from .models import PaymentClaim
+
+    txn_id = re.sub(r"\s+", "", str(txn_id or "")).upper()[:80]
+    try:
+        amount = Decimal(str(amount)).quantize(Decimal("1"))
+    except (InvalidOperation, ValueError):
+        raise ValueError("Enter the amount you paid")
+    if len(txn_id) < 6 or amount <= 0:
+        raise ValueError("Enter the full transaction ID from your bank and the amount you paid")
+    if PaymentClaim.objects.filter(customer=customer, status="pending").count() >= 3:
+        raise ValueError("You already have payments waiting for the bank. We'll confirm them shortly.")
+
+    existing = Payment.objects.filter(provider=Payment.Provider.BANK, provider_txn_id__iexact=txn_id).first()
+    if existing:
+        if existing.customer_id == customer.pk:
+            return None, "This payment is already on your account."
+        if existing.customer_id or existing.status != Payment.Status.UNMATCHED:
+            audit("claim.rejected", customer.account_number, {"txn": txn_id, "why": "belongs to another"})
+            raise ValueError("This transaction is already linked to another account. Contact support if this is wrong.")
+        if existing.amount != amount:
+            audit("claim.rejected", customer.account_number, {"txn": txn_id, "why": "amount mismatch"})
+            raise ValueError("The amount doesn't match this transaction. Check your bank message and try again.")
+        claim = PaymentClaim.objects.create(customer=customer, txn_id=txn_id, amount=amount)
+        process_payment(existing.pk, assigned_customer=customer)
+        claim.refresh_from_db()
+        audit("claim.verified", customer.account_number, {"txn": txn_id, "via": "received"})
+        return claim, "Payment confirmed. Your internet is being switched on now."
+
+    claim = PaymentClaim.objects.create(customer=customer, txn_id=txn_id, amount=amount)
+    bank = verify_with_bank(txn_id)
+    if bank and bank.get("found"):
+        if Decimal(str(bank["amount"])).quantize(Decimal("1")) != amount:
+            claim.status, claim.note, claim.resolved_at = "rejected", "Amount doesn't match the bank's record", timezone.now()
+            claim.save()
+            raise ValueError("The amount doesn't match what the bank shows for this transaction.")
+        ingest_payment("bank", txn_id, bank["amount"], payer_name=bank.get("payer_name", ""),
+                       reference=customer.account_number, raw=bank.get("raw", {}))
+        claim.refresh_from_db()
+        audit("claim.verified", customer.account_number, {"txn": txn_id, "via": "bank_api"})
+        return claim, "Payment confirmed by your bank. Your internet is being switched on now."
+    audit("claim.pending", customer.account_number, {"txn": txn_id})
+    return claim, ("We're waiting for the bank to confirm this transaction. Your internet switches on automatically "
+                   "the moment it does, and we'll send you an SMS.")

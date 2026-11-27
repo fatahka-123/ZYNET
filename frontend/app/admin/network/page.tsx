@@ -37,7 +37,7 @@ export default function Network() {
         <h2>Sites</h2>
         {sites.loading ? <Spinner /> : (
           <div className="table-wrap"><table>
-            <thead><tr><th>Site</th><th>Type</th><th>Status</th><th className="num">Load</th><th className="num">Customers</th><th>Power</th><th>Satellite link</th><th>Last report</th><th /></tr></thead>
+            <thead><tr><th>Site</th><th>Type</th><th>Status</th><th className="num">Load</th><th className="num">Customers</th><th>Power</th><th>Uplink quality</th><th>Last report</th><th /></tr></thead>
             <tbody>{(sites.data || []).map((s) => (
               <tr key={s.id}><td>{s.name}</td><td>{s.kind}</td><td><StatusPill status={s.is_online ? "online" : "offline"} /></td>
                 <td className="num">{s.load_percent}%</td><td className="num">{s.customer_count}</td>

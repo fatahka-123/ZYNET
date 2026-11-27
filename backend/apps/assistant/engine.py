@@ -34,7 +34,8 @@ API_URL = "https://api.anthropic.com/v1/messages"
 MODEL = os.environ.get("ZYNET_AI_MODEL", "claude-sonnet-5-5")
 MAX_TOOL_ROUNDS = 5
 
-SYSTEM_PROMPT = """You are Zyra, the friendly support assistant for Zynet, a Starlink-powered internet provider in Kenya.
+SYSTEM_PROMPT = """You are Zyra, the friendly support assistant for Zynet, a home internet and Wi-Fi hotspot provider in Kenya.
+Never name Zynet's upstream suppliers or technology vendors; just say "our network".
 Tagline: "Beyond Connection".
 - Reply in the customer's language (English, Swahili or casual Sheng-style Swahili). Keep replies short and warm.
 - Use the tools to look at the customer's real account and network before answering. Never guess.
@@ -47,7 +48,7 @@ Paybill: {paybill}. The customer's account number is {account}."""
 TOOLS = [
     {"name": "get_account_status", "description": "The customer's plan, status, expiry, wallet and open tickets.",
      "input_schema": {"type": "object", "properties": {}}},
-    {"name": "diagnose_connection", "description": "Run Network Doctor: account, tower, satellite link and outages.",
+    {"name": "diagnose_connection", "description": "Run Network Doctor: account, tower, internet link and outages.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "list_plans", "description": "Available home internet plans and prices.",
      "input_schema": {"type": "object", "properties": {}}},

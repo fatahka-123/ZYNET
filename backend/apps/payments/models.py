@@ -90,3 +90,28 @@ class RawCallback(models.Model):
     accepted = models.BooleanField(default=False)
     error = models.TextField(blank=True)
     received_at = models.DateTimeField(auto_now_add=True)
+
+
+class PaymentClaim(models.Model):
+    """
+    "I paid by bank: here's my transaction ID." Verified at once against payments we've already
+    received or the bank's API; otherwise matched automatically the moment the bank's notice arrives.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for the bank"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Not accepted"
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="payment_claims")
+    provider = models.CharField(max_length=12, default="bank")
+    txn_id = models.CharField(max_length=80, db_index=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    note = models.CharField(max_length=255, blank=True)
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]

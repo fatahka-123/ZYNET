@@ -1,4 +1,4 @@
-/* Zynet design system, taken from the Zynet logo: deep night navy, orbit blue, satellite cyan. */
+/* Zynet design system, taken from the Zynet logo: deep night navy, bright blue, cyan. */
 @import "@fontsource/sora/500.css";
 @import "@fontsource/sora/600.css";
 @import "@fontsource/sora/700.css";
@@ -10,7 +10,7 @@
 
 :root,
 [data-theme="daylight"] {
-  /* Zynet brand, from the logo: deep night navy, orbit blue, satellite cyan, ice. */
+  /* Zynet brand, from the logo: deep night navy, bright blue, cyan, ice. */
   --bg: #f3f7fc;
   --surface: #ffffff;
   --surface-2: #e6eef8;
@@ -25,7 +25,7 @@
   --warn: #a86400;
   --bad: #b42318;
   --line: #d5dfec;
-  --orbit: #9cb6d6;
+  --soft-line: #9cb6d6;
   --hero: #0a1630;
   --on-hero: #ffffff;
   --logo-sat: #0a1630;
@@ -47,7 +47,7 @@
   --warn: #f7c96b;
   --bad: #ff8a7a;
   --line: #1f2a3d;
-  --orbit: #2c4a73;
+  --soft-line: #2c4a73;
   --hero: #0f2140;
   --on-hero: #ffffff;
   --logo-sat: #ffffff;
@@ -57,28 +57,28 @@
 [data-theme="savanna"] {
   --bg: #fbf5ea; --surface: #ffffff; --surface-2: #f3e6cf; --text: #3a2008; --text-muted: #7a5a3a;
   --primary: #9a4a12; --on-primary: #ffffff; --accent: #d98e04; --on-accent: #2a1a00;
-  --ok: #3f6212; --warn: #a16207; --bad: #9f1239; --line: #ead7b8; --orbit: #d6b98f; --glow: #f2b33d; --logo-sat: #3a2008; --logo-core: #bfeefa; color-scheme: light;
+  --ok: #3f6212; --warn: #a16207; --bad: #9f1239; --line: #ead7b8; --soft-line: #d6b98f; --glow: #f2b33d; --logo-sat: #3a2008; --logo-core: #bfeefa; color-scheme: light;
 }
 [data-theme="forest"] {
   --bg: #f1f7f2; --surface: #ffffff; --surface-2: #dcebe0; --text: #0f2a1a; --text-muted: #44624f;
   --primary: #145a36; --on-primary: #ffffff; --accent: #c99a2e; --on-accent: #241800;
-  --ok: #15803d; --warn: #a16207; --bad: #b91c1c; --line: #cfe1d4; --orbit: #9cc2a8; --glow: #7fe3a5; --logo-sat: #0f2a1a; --logo-core: #bfeefa; color-scheme: light;
+  --ok: #15803d; --warn: #a16207; --bad: #b91c1c; --line: #cfe1d4; --soft-line: #9cc2a8; --glow: #7fe3a5; --logo-sat: #0f2a1a; --logo-core: #bfeefa; color-scheme: light;
 }
 [data-theme="ocean"] {
   --bg: #eef9fa; --surface: #ffffff; --surface-2: #d5eff2; --text: #083344; --text-muted: #36687a;
   --primary: #0b5f73; --on-primary: #ffffff; --accent: #f2b33d; --on-accent: #2a1a00;
-  --ok: #047857; --warn: #b45309; --bad: #be123c; --line: #c3e6eb; --orbit: #8ccbd5; --glow: #3fc9ee; --logo-sat: #083344; --logo-core: #bfeefa; color-scheme: light;
+  --ok: #047857; --warn: #b45309; --bad: #be123c; --line: #c3e6eb; --soft-line: #8ccbd5; --glow: #3fc9ee; --logo-sat: #083344; --logo-core: #bfeefa; color-scheme: light;
 }
 [data-theme="high_contrast"] {
   --bg: #000000; --surface: #000000; --surface-2: #1a1a1a; --text: #ffffff; --text-muted: #ffe500;
   --primary: #ffe500; --on-primary: #000000; --accent: #ffe500; --on-accent: #000000;
-  --ok: #00ff7f; --warn: #ffe500; --bad: #ff6b6b; --line: #ffffff; --orbit: #ffffff; --hero: #1a1a1a; --on-hero: #ffffff; --glow: #ffe500; --logo-sat: #ffffff; --logo-core: #e6f8fd; color-scheme: dark;
+  --ok: #00ff7f; --warn: #ffe500; --bad: #ff6b6b; --line: #ffffff; --soft-line: #ffffff; --hero: #1a1a1a; --on-hero: #ffffff; --glow: #ffe500; --logo-sat: #ffffff; --logo-core: #e6f8fd; color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) {
     --bg: #070c18; --surface: #0d172b; --surface-2: #142240; --text: #eaf4fb; --text-muted: #9db3cc;
     --primary: #3fc9ee; --on-primary: #04182c; --accent: #3fc9ee; --on-accent: #04182c; --glow: #7fe3f5;
-    --ok: #3ccfb9; --warn: #f7c96b; --bad: #ff8a7a; --line: #1f2a3d; --orbit: #2c4a73;
+    --ok: #3ccfb9; --warn: #f7c96b; --bad: #ff8a7a; --line: #1f2a3d; --soft-line: #2c4a73;
     --hero: #0f2140; --on-hero: #ffffff; --logo-sat: #ffffff; --logo-core: #e6f8fd; color-scheme: dark;
   }
 }
@@ -183,15 +183,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .site-nav-links .link { display: none; } }
 .site-footer { border-top: 1px solid var(--line); padding: 2.5rem 0 5rem; color: var(--text-muted); font-size: 0.93rem; }
 
-/* ---------- Hero orbit (the one animated moment) ---------- */
+/* ---------- Hero signal (the one animated moment) ---------- */
 .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 2rem; align-items: center; padding-block: clamp(2rem, 6vw, 4.5rem); }
 @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
 .hero h1 { max-width: 14ch; }
 .hero .lede { font-size: 1.15rem; color: var(--text-muted); max-width: 46ch; }
-.orbit-path { stroke-dasharray: 6 8; }
-.orbit-sat { offset-path: path("M40 300 C 120 40, 420 20, 470 250"); offset-rotate: auto; animation: travel 3.6s cubic-bezier(.45,.05,.3,1) 0.3s both; }
+.signal-path { stroke-dasharray: 6 8; }
+.signal-dot { offset-path: path("M112 130 C 220 70, 360 90, 430 250"); animation: travel 3s cubic-bezier(.45,.05,.3,1) 0.3s both; }
 @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-.house-window { animation: glow 0.6s ease-out 3.8s both; }
+.house-window { animation: glow 0.6s ease-out 3.2s both; }
 @keyframes glow { from { fill: var(--surface-2); } to { fill: var(--glow); } }
 
 /* ---------- Customer app shell ---------- */
@@ -261,3 +261,15 @@ input[type="range"] { accent-color: var(--accent); min-height: 32px; padding: 0;
 .meter { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
 .meter span { display: block; height: 100%; border-radius: 6px; transition: width 0.6s ease; }
 .panel.low { border-color: var(--warn); }
+
+/* ---------- Printing posters and voucher cards ---------- */
+@media print {
+  .staff aside, .no-print { display: none !important; }
+  .staff { display: block; }
+  .staff main { padding: 0; }
+  body { background: #fff; }
+  .print-sheet { break-inside: avoid; }
+}
+.voucher-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.voucher-card { border: 1.5px dashed #9cb6d6; border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; background: #fff; color: #0a1630; break-inside: avoid; }
+.poster { width: 100%; max-width: 520px; background: #070c18; color: #fff; border-radius: 26px; padding: 2rem; display: grid; justify-items: center; gap: 1rem; text-align: center; break-inside: avoid; }

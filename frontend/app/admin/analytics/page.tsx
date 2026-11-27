@@ -9,7 +9,7 @@ export default function Analytics() {
       <h1 style={{ fontSize: "1.9rem" }}>Analytics</h1>
       <section className="stack">
         <h2>Tower capacity</h2>
-        <p className="muted">When a tower stays above 85% at peak, add a sector, upgrade the backhaul or bring in another Starlink.</p>
+        <p className="muted">When a tower stays above 85% at peak, add a sector, upgrade the backhaul or add more upstream capacity.</p>
         <div className="table-wrap"><table>
           <thead><tr><th>Site</th><th className="num">Customers</th><th>Peak load</th><th>Recommendation</th></tr></thead>
           <tbody>{data.capacity.map((c: any) => (

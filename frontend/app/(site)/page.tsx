@@ -1,5 +1,5 @@
 import Link from "next/link";
-import OrbitHero from "@/components/OrbitHero";
+import SignalHero from "@/components/SignalHero";
 import PlansGrid from "@/components/PlansGrid";
 
 export default function Home() {
@@ -7,15 +7,15 @@ export default function Home() {
     <>
       <section className="wrap hero">
         <div className="stack" style={{ ["--gap" as any]: "1.25rem" }}>
-          <h1>Internet from orbit, switched on the moment you pay.</h1>
-          <p className="lede">Zynet brings Starlink-fast internet to your home over our own local network. Pay with M-Pesa or your bank, and you're online in seconds. No queues, no calls.</p>
+          <h1>Fast home internet, switched on the moment you pay.</h1>
+          <p className="lede">Zynet brings fast, unlimited internet to your home over our own local network. Pay with M-Pesa or your bank, and you're online in seconds. No queues, no calls.</p>
           <div className="row">
             <Link className="btn accent" href="/coverage">Check my coverage</Link>
             <Link className="btn ghost" href="/plans">See plans</Link>
           </div>
           <small>Already a customer? <Link href="/login">Sign in</Link> or <Link href="/pay">pay for someone</Link>.</small>
         </div>
-        <OrbitHero />
+        <SignalHero />
       </section>
 
       <section className="section" style={{ background: "var(--surface)" }}>
@@ -34,7 +34,7 @@ export default function Home() {
           </div>
           <div>
             <h3>Help that knows your connection</h3>
-            <p className="muted">One tap checks your account, our tower and the satellite link. Zyra, our assistant, answers in English or Kiswahili, any time.</p>
+            <p className="muted">One tap checks your account, our tower and our internet link. Zyra, our assistant, answers in English or Kiswahili, any time.</p>
           </div>
         </div>
       </section>
@@ -49,7 +49,7 @@ export default function Home() {
         <div className="wrap row between" style={{ gap: "2rem" }}>
           <div style={{ maxWidth: 560 }}>
             <h2>Out and about? Use Zynet hotspots.</h2>
-            <p style={{ opacity: 0.85 }}>Join the Zynet Wi-Fi, pick an hour, a day or a week, pay with M-Pesa on the page, and browse. Home subscribers roam free.</p>
+            <p style={{ opacity: 0.85 }}>Join the Zynet Wi-Fi, tap a data package from KSh 10, pay with M-Pesa, enter the code we text you, and browse. Home subscribers roam free.</p>
           </div>
           <Link className="btn accent" href="/hotspots">Find a hotspot</Link>
         </div>

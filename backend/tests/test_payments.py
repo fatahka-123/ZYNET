@@ -22,6 +22,8 @@ TOKEN = "test-token"
                    BANK_WEBHOOK_SECRET="bank-secret", CARD_WEBHOOK_SECRET="card-secret")
 class PaymentTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # rate-limit counters must not leak between tests
         self.plan = make_plan()
         self.customer = make_customer()
         self.api = APIClient()
@@ -155,3 +157,53 @@ class PaymentTests(TestCase):
     def test_customer_cannot_use_staff_tools(self):
         self.api.force_authenticate(self.customer.user)
         self.assertEqual(self.api.get("/api/payments/unmatched/").status_code, 403)
+
+
+class BankClaimTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        from apps.billing.services import get_or_create_subscription
+        cache.clear()
+        self.plan = make_plan()
+        self.customer = make_customer()
+        get_or_create_subscription(self.customer, self.plan)
+        self.api = APIClient()
+        self.api.force_authenticate(self.customer.user)
+
+    def test_claim_matches_payment_already_received_and_activates(self):
+        p, _ = ingest_payment("bank", "FT26331ABC9", "1500", payer_name="JANE W", reference="internet")
+        self.assertEqual(p.status, "unmatched")
+        r = self.api.post("/api/payments/bank/claim/", {"txn_id": "ft26331abc9", "amount": 1500}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["status"], "verified")
+        self.assertEqual(Subscription.objects.get(customer=self.customer).status, "active")
+
+    def test_claim_waits_then_bank_notice_activates_instantly(self):
+        r = self.api.post("/api/payments/bank/claim/", {"txn_id": "FT999888777", "amount": 1500}, format="json")
+        self.assertEqual(r.json()["status"], "pending")
+        ingest_payment("bank", "FT999888777", "1500", payer_name="SOMEONE", reference="no account here")
+        self.assertEqual(Subscription.objects.get(customer=self.customer).status, "active")
+        self.assertEqual(self.api.get("/api/payments/bank/claim/").json()[0]["status"], "verified")
+
+    def test_wrong_amount_or_someone_elses_payment_rejected(self):
+        ingest_payment("bank", "FT111", "2000", reference="nothing")
+        r = self.api.post("/api/payments/bank/claim/", {"txn_id": "FT111XXX", "amount": 2000}, format="json")
+        self.assertEqual(r.json()["status"], "pending")  # different id: waits
+        ingest_payment("bank", "FT222333", "1500", reference="")
+        r = self.api.post("/api/payments/bank/claim/", {"txn_id": "FT222333", "amount": 999}, format="json")
+        self.assertEqual(r.status_code, 400)
+        other = make_customer(phone="0733222111", name="Other Person")
+        ingest_payment("bank", "FT444555", "1500", reference=other.account_number)
+        r = self.api.post("/api/payments/bank/claim/", {"txn_id": "FT444555", "amount": 1500}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.wallet_balance, 0)
+
+    @patch.dict("os.environ", {"BANK_VERIFY_URL": "https://bank.example/verify"})
+    @patch("apps.payments.bank_verify.requests.get")
+    def test_bank_api_confirms_instantly(self, get):
+        get.return_value.json.return_value = {"found": True, "amount": 1500, "credited_to_us": True, "payer_name": "JANE W"}
+        get.return_value.raise_for_status.return_value = None
+        r = self.api.post("/api/payments/bank/claim/", {"txn_id": "EQ12345678", "amount": 1500}, format="json")
+        self.assertEqual(r.json()["status"], "verified")
+        self.assertEqual(Subscription.objects.get(customer=self.customer).status, "active")

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useApi, Spinner } from "@/components/ui";
 import { api, session } from "@/lib/api";
 import { ksh } from "@/lib/format";
+import { wifiUrl } from "@/lib/links";
+import QR from "@/components/QR";
 
 const emptyPlan = { name: "", code: "", download_mbps: 10, upload_mbps: 3, duration: "month", duration_count: 1, price: 1500, is_hotspot: false, is_business: false, is_active: true };
 const emptyCoupon = { code: "", kind: "percent", value: 10, description: "", max_uses: "", one_per_customer: true, first_payment_only: false, hotspot_allowed: true, subscription_allowed: true, is_active: true };
@@ -14,6 +16,7 @@ export default function Catalogue() {
   const [coupon, setCoupon] = useState<any>(emptyCoupon);
   const [batch, setBatch] = useState({ plan: "", count: 20 });
   const [msg, setMsg] = useState("");
+  const [cards, setCards] = useState<{ code: string; pkg: string; price: string }[]>([]);
 
   async function savePlan(e: React.FormEvent) {
     e.preventDefault(); setMsg("");
@@ -29,9 +32,12 @@ export default function Catalogue() {
     e.preventDefault(); setMsg("");
     const res = await fetch("/api/staff/vouchers/batch/", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Token ${session.token()}` }, body: JSON.stringify(batch) });
     if (!res.ok) { setMsg("Choose a hotspot plan and a count from 1 to 500."); return; }
+    const text = await res.text();
+    const rows = text.trim().split("\n").slice(1).map((l) => { const [code, pkg, price] = l.split(","); return { code, pkg, price }; });
+    setCards(rows);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(await res.blob()); a.download = `zynet-vouchers-${batch.plan}.csv`; a.click();
-    setMsg("Vouchers created. The file is the only copy of the codes; print it and keep it safe.");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = `zynet-vouchers-${batch.plan}.csv`; a.click();
+    setMsg("Vouchers created. Print the cards below now: this page and the downloaded file are the only copies of the codes.");
   }
   const num = (k: string) => (e: any) => setPlan({ ...plan, [k]: Number(e.target.value) });
 
@@ -90,8 +96,26 @@ export default function Catalogue() {
           <select aria-label="Hotspot plan" required value={batch.plan} onChange={(e) => setBatch({ ...batch, plan: e.target.value })} style={{ width: "auto" }}>
             <option value="">Choose package</option>{(plans.data || []).filter((p) => p.is_hotspot).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select>
           <input aria-label="How many" type="number" min={1} max={500} value={batch.count} onChange={(e) => setBatch({ ...batch, count: Number(e.target.value) })} style={{ width: 120 }} />
-          <button className="btn">Generate and download</button>
+          <button className="btn">Generate cards</button>
         </form>
+        {cards.length > 0 && (
+          <div className="stack">
+            <div className="row no-print"><button className="btn" onClick={() => window.print()}>Print cards</button><small>Scanning a card opens the Zynet Wi-Fi page with the code filled in. Each code works once, on one device.</small></div>
+            <div className="voucher-cards print-sheet">
+              {cards.map((c) => (
+                <div key={c.code} className="voucher-card">
+                  <div className="stack" style={{ ["--gap" as any]: "0.25rem" }}>
+                    <strong style={{ letterSpacing: "0.18em", fontFamily: "Inter" }}>ZYNET WI-FI</strong>
+                    <span>{c.pkg}, {ksh(Number(c.price))}</span>
+                    <span className="code" style={{ fontSize: "1.1rem" }}>{c.code}</span>
+                    <small style={{ color: "#4c5d78" }}>Join "Zynet" Wi-Fi, then scan or enter the code.</small>
+                  </div>
+                  <QR value={wifiUrl({ code: c.code })} size={92} label={`QR code for voucher ${c.code}`} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
