@@ -296,3 +296,97 @@ class RoamingTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(r.json()["code"]), 10)
         self.assertEqual(api.post("/api/hotspot/roaming/").status_code, 409)
+
+
+class PauseApprovalTests(TestCase):
+    def setUp(self):
+        self.plan = make_plan()
+        self.c = make_customer(wallet=1500)
+        self.sub = purchase_period(self.c, self.plan)
+        self.admin = User.objects.create_user(username="adm", password="x" * 12, role="admin")
+        self.support = User.objects.create_user(username="sup2", password="x" * 12, role="support")
+
+    def test_customer_requests_admin_approves_then_plan_pauses(self):
+        api = APIClient()
+        api.force_authenticate(self.c.user)
+        r = api.post("/api/billing/pause/", {"days": 7, "start_date": str(timezone.localdate())}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(Subscription.objects.get(pk=self.sub.pk).status, "active")  # nothing until approved
+        self.assertEqual(api.post("/api/billing/pause/", {"days": 3}, format="json").status_code, 400)  # one at a time
+        rid = r.json()["request"]["id"]
+        staff = APIClient()
+        staff.force_authenticate(self.support)
+        self.assertEqual(len(staff.get("/api/staff/pause-requests/").json()), 1)
+        self.assertEqual(staff.post(f"/api/staff/pause-requests/{rid}/decide/", {"decision": "approve"}, format="json").status_code, 403)
+        staff.force_authenticate(self.admin)
+        self.assertEqual(staff.post(f"/api/staff/pause-requests/{rid}/decide/", {"decision": "approve"}, format="json").status_code, 200)
+        self.assertEqual(Subscription.objects.get(pk=self.sub.pk).status, "paused")
+        self.assertEqual(api.get("/api/billing/pause/").json()["request"]["status"], "active")
+
+    def test_future_start_and_rejection(self):
+        from apps.billing.services import decide_pause, request_pause, start_due_pauses
+        start = timezone.localdate() + timedelta(days=3)
+        req = request_pause(self.c, 5, start)
+        decide_pause(req, True, self.admin)
+        self.assertEqual(Subscription.objects.get(pk=self.sub.pk).status, "active")
+        start_due_pauses(now=timezone.now() + timedelta(days=3, hours=1))
+        self.assertEqual(Subscription.objects.get(pk=self.sub.pk).status, "paused")
+        c2 = make_customer(phone="0711999888", name="Peter Kamau", wallet=1500)
+        purchase_period(c2, self.plan)
+        r2 = request_pause(c2, 4, timezone.localdate())
+        decide_pause(r2, False, self.admin, "Please call us first")
+        self.assertTrue(Notification.objects.filter(customer=c2, kind="pause_rejected", body__contains="call us").exists())
+
+
+class HotspotDataTests(TestCase):
+    def setUp(self):
+        from apps.plans.models import Plan
+        self.pkg = Plan.objects.create(name="Quick 10", code="hs-10", download_mbps=2, upload_mbps=1, duration="hour",
+                                       duration_count=1, price=10, data_cap_mb=100, is_hotspot=True)
+
+    def test_code_locked_to_first_device_with_data_limit(self):
+        from apps.hotspot.services import create_voucher, redeem_voucher
+        v, code = create_voucher(self.pkg, buyer_phone="254711000111")
+        redeem_voucher(code, "aa-bb-cc-dd-ee-01")
+        v.refresh_from_db()
+        self.assertEqual(v.mac_address, "AA:BB:CC:DD:EE:01")
+        rad = RadiusAction.objects.filter(action="upsert").last()
+        self.assertEqual(rad.payload["data_limit_mb"], 100)
+        self.assertEqual(rad.payload["lock_mac"], "AA:BB:CC:DD:EE:01")
+        with self.assertRaises(ValueError):
+            redeem_voucher(code, "AA:BB:CC:DD:EE:02")  # sharing blocked
+        redeem_voucher(code, "AA:BB:CC:DD:EE:01")  # same phone reconnects fine
+
+    def test_low_data_then_finished_alerts_once_each(self):
+        from apps.hotspot.services import apply_voucher_usage, create_voucher, redeem_voucher
+        v, code = create_voucher(self.pkg, buyer_phone="254711000111")
+        redeem_voucher(code, "AA:BB:CC:DD:EE:03")
+        with patch("apps.notifications.backends.ConsoleBackend.send") as send:
+            v.refresh_from_db()
+            apply_voucher_usage(v, 50)
+            self.assertEqual(send.call_count, 0)
+            apply_voucher_usage(v, 85)
+            apply_voucher_usage(v, 90)
+            self.assertEqual(send.call_count, 1)
+            self.assertIn("15 MB left", send.call_args[0][1])
+            apply_voucher_usage(v, 100)
+            self.assertEqual(send.call_count, 2)
+            self.assertIn("finished", send.call_args[0][1])
+        v.refresh_from_db()
+        self.assertEqual(v.status, "used_up")
+        with self.assertRaises(ValueError):
+            redeem_voucher(code, "AA:BB:CC:DD:EE:03")
+        s = APIClient().get("/api/hotspot/session/?mac=AA:BB:CC:DD:EE:03").json()
+        self.assertEqual(s["status"], "used_up")
+        self.assertEqual(s["remaining_mb"], 0)
+
+    def test_session_running_low_flag(self):
+        from apps.hotspot.services import apply_voucher_usage, create_voucher, redeem_voucher
+        v, code = create_voucher(self.pkg)
+        redeem_voucher(code, "AA:BB:CC:DD:EE:04")
+        v.refresh_from_db()
+        apply_voucher_usage(v, 82)
+        s = APIClient().get("/api/hotspot/session/?mac=AA:BB:CC:DD:EE:04").json()
+        self.assertTrue(s["active"])
+        self.assertTrue(s["running_low"])
+        self.assertEqual(s["remaining_mb"], 18)

@@ -56,3 +56,27 @@ class Loan(models.Model):
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     repaid_at = models.DateTimeField(null=True, blank=True)
+
+
+class PauseRequest(models.Model):
+    """Customers ask to pause while travelling; an admin approves or declines."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved (starts on the chosen date)"
+        ACTIVE = "active", "Pause in progress"
+        REJECTED = "rejected", "Declined"
+        CANCELLED = "cancelled", "Cancelled by customer"
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="pause_requests")
+    days = models.PositiveIntegerField()
+    start_date = models.DateField()
+    reason = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    decided_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    staff_note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

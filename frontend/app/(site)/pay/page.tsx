@@ -34,7 +34,7 @@ export default function PayFor() {
           <div className="alert ok">Paying for <strong>{name}</strong></div>
           <label className="field"><span>Amount (KSh)</span><input type="number" min={10} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
           <label className="field"><span>Your M-Pesa number</span><input required inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-          <button className="btn gold block">Send M-Pesa prompt</button>
+          <button className="btn accent block">Send M-Pesa prompt</button>
         </form>
       )}
       {msg && <div className={`alert ${msg.tone}`} aria-live="polite">{msg.text}</div>}

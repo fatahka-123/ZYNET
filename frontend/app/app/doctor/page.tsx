@@ -18,7 +18,7 @@ export default function Doctor() {
     <div className="stack">
       <h1 style={{ fontSize: "1.8rem" }}>Network Doctor</h1>
       <p className="muted">Checks your plan, the tower that serves you, the Starlink link and any outages, in about two seconds.</p>
-      <button className="btn gold block" onClick={run} disabled={busy}>{busy ? "Checking…" : res ? "Check again" : "Diagnose my internet"}</button>
+      <button className="btn accent block" onClick={run} disabled={busy}>{busy ? "Checking…" : res ? "Check again" : "Diagnose my internet"}</button>
       {err && <div className="alert bad">{err}</div>}
       {res && (
         <div className="stack" aria-live="polite">

@@ -60,7 +60,7 @@ function Join() {
           <label className="field"><span>Preferred installation day</span><input required type="date" min={new Date().toISOString().slice(0, 10)} value={f.date} onChange={set("date")} /></label>
           <label className="field"><span>Referral code (optional)</span><input value={f.referral_code} onChange={set("referral_code")} /></label>
           {err && <div className="alert bad" role="alert">{err}</div>}
-          <button className="btn gold block" disabled={busy}>{busy ? "Creating your account…" : "Create account and book installation"}</button>
+          <button className="btn accent block" disabled={busy}>{busy ? "Creating your account…" : "Create account and book installation"}</button>
           <small>By continuing you agree to our terms and privacy notice. We use your data only to provide your service.</small>
         </form>
       )}

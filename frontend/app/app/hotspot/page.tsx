@@ -14,11 +14,11 @@ export default function Hotspot() {
   return (
     <div className="stack">
       <h1 style={{ fontSize: "1.8rem" }}>Hotspot Wi-Fi</h1>
-      <p className="muted">Buy a code for yourself or someone else. It works at any Zynet hotspot and the clock starts at first use.</p>
+      <p className="muted">Data packages from KSh 10 at any Zynet hotspot. Each code is one-time and locks to the first device that uses it, so buy one per phone. The clock starts at first use.</p>
       {me?.subscription?.status === "active" && (
         <div className="panel stack">
           <strong>Free roaming is included in your home plan</strong>
-          <button className="btn gold" onClick={getRoaming}>Get today's free code</button>
+          <button className="btn accent" onClick={getRoaming}>Get today's free code</button>
           {roam && <div className={`alert ${roam.tone}`}>{roam.text}{roam.code && <div className="code">{roam.code}</div>}</div>}
         </div>
       )}

@@ -25,7 +25,7 @@ export default function Pay() {
         <h3>Pay in the app</h3>
         <p className="muted">We send an M-Pesa prompt to your phone. Your wallet ({ksh(me.wallet_balance)}) is used first.</p>
         <div className="row">
-          {sub && <button className="btn gold" onClick={() => setOpen("renew")}>Renew {sub.plan_name}</button>}
+          {sub && <button className="btn accent" onClick={() => setOpen("renew")}>Renew {sub.plan_name}</button>}
           <button className="btn ghost" onClick={() => setOpen("topup")}>Top up wallet</button>
         </div>
       </div>

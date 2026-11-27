@@ -71,7 +71,7 @@ export default function PaySheet({ open, onClose, onDone, purpose, plan, amount,
               <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="e.g. KARIBU20" /></label>
           )}
           {msg && <div className="alert bad" role="alert">{msg}</div>}
-          <button className="btn gold block" onClick={start}>Send M-Pesa prompt</button>
+          <button className="btn accent block" onClick={start}>Send M-Pesa prompt</button>
           <small>Your wallet balance is used first. You'll only pay what's left.</small>
         </div>
       )}

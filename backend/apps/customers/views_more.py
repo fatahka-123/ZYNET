@@ -153,14 +153,26 @@ def borrow(request):
     return Response({"amount": loan.amount, "hours": loan.hours})
 
 
-@api_view(["POST"])
+def _pause_json(r):
+    return r and {"id": r.pk, "days": r.days, "start_date": r.start_date, "status": r.status,
+                  "status_label": r.get_status_display(), "staff_note": r.staff_note, "created_at": r.created_at}
+
+
+@api_view(["GET", "POST"])
 @permission_classes([IsCustomer])
 def pause(request):
+    """Customers request a pause; an admin approves it (see staff pause requests)."""
+    c = request.user.customer
+    if request.method == "GET":
+        return Response({"request": _pause_json(c.pause_requests.first())})
+    from datetime import date as _date
+
     try:
-        sub = billing.pause_subscription(request.user.customer, int(request.data.get("days", 0)))
+        start = _date.fromisoformat(str(request.data.get("start_date") or timezone.localdate()))
+        req = billing.request_pause(c, int(request.data.get("days", 0)), start, str(request.data.get("reason", "")))
     except (ValueError, TypeError) as exc:
         return Response({"detail": str(exc)}, status=400)
-    return Response({"paused_until": sub.paused_until, "days_used_this_year": sub.pause_days_used})
+    return Response({"request": _pause_json(req)}, status=201)
 
 
 @api_view(["POST"])
@@ -347,9 +359,32 @@ def hotspot_roaming(request):
         return Response({"detail": "Hotspot roaming is included while your home plan is active."}, status=400)
     if Voucher.objects.filter(buyer=c, sold_via="roaming", created_at__date=timezone.localdate()).exists():
         return Response({"detail": "Today's roaming code was already sent to you by SMS."}, status=409)
-    plan = Plan.objects.filter(is_hotspot=True, is_active=True, duration="day").order_by("price").first()
+    daily = [p for p in Plan.objects.filter(is_hotspot=True, is_active=True).order_by("price") if p.hours >= 24]
+    plan = daily[0] if daily else None
     if not plan:
         return Response({"detail": "Hotspot roaming isn't available yet."}, status=400)
     _, code = create_voucher(plan, buyer_phone=c.phone, buyer=c, sold_via="roaming")
     _sms_backend().send(c.phone, f"Your free Zynet hotspot code for today: {code}")
     return Response({"code": code, "valid_hours": plan.hours})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def hotspot_session(request):
+    """The Zynet Wi-Fi page shows the device's package: data left, time left, and a nudge to buy more."""
+    from apps.hotspot.services import session_for_mac
+
+    v = session_for_mac(request.query_params.get("mac", ""))
+    if not v:
+        return Response({"active": False})
+    left_minutes = max(int((v.expires_at - timezone.now()).total_seconds() // 60), 0) if v.expires_at else None
+    low = (v.data_limit_mb and v.used_mb >= v.data_limit_mb * 0.8) or (left_minutes is not None and left_minutes <= 15)
+    return Response({
+        "active": v.status == "active", "status": v.status, "package": v.plan.name, "speed_mbps": v.plan.download_mbps,
+        "data_limit_mb": v.data_limit_mb, "used_mb": v.used_mb, "remaining_mb": v.remaining_mb,
+        "expires_at": v.expires_at, "minutes_left": left_minutes, "running_low": bool(low),
+    })
+
+
+hotspot_session.cls.throttle_scope = "voucher"

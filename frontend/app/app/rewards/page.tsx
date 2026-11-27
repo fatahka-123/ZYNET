@@ -19,7 +19,7 @@ export default function Rewards() {
         <span>You get <strong>{ksh(data.reward_per_friend)}</strong>, they get <strong>{ksh(data.friend_gets)}</strong>, after their first payment.</span>
         <div className="code" style={{ color: "var(--accent)" }}>{data.code}</div>
         <div className="row">
-          <button className="btn gold" onClick={share}>Share invite</button>
+          <button className="btn accent" onClick={share}>Share invite</button>
           <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
         </div>
         {copied && <small>Copied to clipboard.</small>}

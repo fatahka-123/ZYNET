@@ -22,7 +22,7 @@ Every idea from the original plan, the innovation list and later requests, and w
 | Daily / weekly / monthly plans | Built | `plans` |
 | Borrow-a-day credit, auto-repaid | Built | `billing/services.py` |
 | Pay for someone / diaspora / split bill | Built | `/pay`, `api/pay-for/` |
-| Pause subscription (14 days a year) | Built | `billing/services.py` |
+| Pause subscription (14 days a year), approved by an admin only | Built | `billing/services.py`, `/admin/pauses` |
 | Coupons: percent, fixed, free hours, limits, first-payment-only | Built | `apps/hotspot` |
 | Referral rewards (both sides, once) | Built | `billing/services.py` |
 | Equipment on instalments | Next | Device model ready; billing schedule in a later milestone |
@@ -32,7 +32,11 @@ Every idea from the original plan, the innovation list and later requests, and w
 ## Hotspots
 | Feature | Status | Where |
 |---|---|---|
-| Captive portal: pick package, pay by STK, auto-login | Built, needs router | `/hotspot`, `network/mikrotik/hotspot/login.html` |
+| Data packages from KSh 10 (data + speed + validity), "Zynet Wi-Fi" entry icon | Built | `/hotspot`, `seed_plans` |
+| One-time codes locked to the first device (MAC + Simultaneous-Use in RADIUS): can't be shared | Built + tested | `hotspot/services.py`, `network/radius.py` |
+| Data limit enforced by the router (Mikrotik-Total-Limit) | Built, needs RADIUS | `network/radius.py` |
+| "Almost finished" (80% used or 15 min left) and "finished" SMS, live data-left meter with Buy more | Built + tested | `apply_voucher_usage`, `HotspotSession` |
+| Captive portal: pick package, pay by STK, auto-login | Built, needs router | `/hotspot`, `network/mikrotik/hotspot/*.html` |
 | Voucher codes (hashed, single-use, throttled against guessing) | Built | `hotspot/models.py` |
 | Paybill account `HOTSPOT` | Built | `payments/matching.py` |
 | Agent-sold and printable batch vouchers | Built | `/agent`, `/admin/catalogue` |
@@ -66,7 +70,8 @@ Every idea from the original plan, the innovation list and later requests, and w
 | Admin dashboard (overview, customers, payments, support, network, jobs, catalogue, agents, analytics, audit) | Built | `frontend/app/admin` |
 | Technician app (jobs, alignment meter, QR scanning, completion with photos, site checks) | Built | `frontend/app/tech` |
 | Agent app (sell vouchers, renew for cash, register customers, commissions) | Built | `frontend/app/agent` |
-| 7 colour themes + auto dark mode, saved per user | Built | `globals.css`, `/app/settings` |
+| Zynet logo (from the brand artwork) in every app, app icons, logo files | Built | `components/Logo.tsx`, `public/brand/`, `public/icons/` |
+| 7 colour themes matched to the logo + auto dark mode, saved per user | Built | `globals.css`, `/app/settings` |
 | English and Kiswahili | Built (key screens) | `lib/i18n.tsx` |
 | Photo complaints (validated, metadata stripped, private) | Built | `support` |
 | AI assistant "Zyra" (Claude with safe tools; offline rules engine fallback) | Built, add `ANTHROPIC_API_KEY` for full AI | `apps/assistant` |

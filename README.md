@@ -52,13 +52,14 @@ Open http://localhost:3000. Demo password for every account: `Zynet-Demo-2026`
 | Technician | `tech` | Technician app |
 | Agent | `agent` | Agent app |
 
-The hotspot portal is at http://localhost:3000/hotspot. Payments need Daraja sandbox keys in
+The Zynet Wi-Fi portal is at http://localhost:3000/hotspot (data packages from KSh 10). Payments need Daraja sandbox keys in
 `backend/.env` (see `.env.example`). Until then, SMS and router actions are printed in the backend terminal.
 
-## Your logo
+## Logo and brand
 
-The orbit mark in the apps is a stand-in. Put your real Zynet logo file in `frontend/public/brand/`
-and set `NEXT_PUBLIC_BRAND_LOGO=/brand/your-logo.png` in `frontend/.env.local`. It then appears everywhere.
+The Zynet logo (crossing orbits, satellites and glowing core) is built into every app from the brand artwork,
+with a light-background version, app icons (`frontend/public/icons/`) and logo files (`frontend/public/brand/`).
+The app colours are taken from the logo. To use a raster file instead, set `NEXT_PUBLIC_BRAND_LOGO=/brand/file.png`.
 
 ## Going live
 

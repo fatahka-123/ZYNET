@@ -195,7 +195,7 @@ def _process_hotspot(payment, req):
         from apps.notifications.services import _sms_backend
 
         try:
-            _sms_backend().send(phone, f"Your {plan.name} Wi-Fi code: {code}. Valid {plan.hours} h from first use.")
+            _sms_backend().send(phone, f"Your Zynet Wi-Fi code: {code} ({plan.name}). It works on one device only and can't be shared. Valid {plan.hours} h from first use.")
         except Exception:
             log.exception("Voucher SMS failed")
     payment.status, payment.processed_at, payment.match_method = Payment.Status.PROCESSED, timezone.now(), "hotspot"

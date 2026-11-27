@@ -50,7 +50,7 @@ def sell_voucher(request):
     sale.reference = f"voucher:{voucher.pk}"
     sale.save(update_fields=["reference"])
     if phone:
-        _sms_backend().send(phone, f"Your Zynet {plan.name} Wi-Fi code: {code}")
+        _sms_backend().send(phone, f"Your Zynet Wi-Fi code: {code} ({plan.name}). One device only, can't be shared.")
     return Response({"code": code, "plan": plan.name, "commission": sale.commission, "float_balance": agent.float_balance})
 
 

@@ -74,6 +74,7 @@ urlpatterns = [
     path("api/hotspot/status/<uuid:reference>/", p.hotspot_status),
     path("api/hotspot/login/", c.voucher_login),
     path("api/hotspot/roaming/", cm.hotspot_roaming),
+    path("api/hotspot/session/", cm.hotspot_session),
     # ---- channels ----
     path("api/channels/ussd/", ch.ussd),
     path("api/channels/whatsapp/", ch.whatsapp),
@@ -107,5 +108,7 @@ urlpatterns = [
     path("api/staff/agents/", st.agents),
     path("api/staff/agents/<int:agent_id>/topup/", st.agent_topup),
     path("api/staff/audit/", st.audit_log),
+    path("api/staff/pause-requests/", st.pause_requests),
+    path("api/staff/pause-requests/<int:request_id>/decide/", st.pause_decide),
     path("api/staff/", include(router.urls)),
 ]

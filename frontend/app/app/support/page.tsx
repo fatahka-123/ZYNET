@@ -116,7 +116,7 @@ function Support() {
             <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple hidden onChange={(e) => addFiles(e.target.files)} />
           </div>
           {err && <div className="alert bad" role="alert">{err}</div>}
-          <button className="btn gold block" disabled={busy}>{busy ? "Sending…" : "Send report"}</button>
+          <button className="btn accent block" disabled={busy}>{busy ? "Sending…" : "Send report"}</button>
         </form>
       </Sheet>
       {thread && <Thread id={thread} onClose={() => setThread(null)} />}

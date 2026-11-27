@@ -188,6 +188,8 @@ CELERY_BEAT_SCHEDULE = {
     "expire-subscriptions": {"task": "apps.billing.tasks.expire_subscriptions", "schedule": timedelta(minutes=5)},
     "billing-reminders": {"task": "apps.notifications.tasks.send_billing_reminders", "schedule": timedelta(minutes=30)},
     "expire-vouchers": {"task": "apps.hotspot.tasks.expire_vouchers", "schedule": timedelta(minutes=5)},
+    "start-pauses": {"task": "apps.billing.tasks.start_due_pauses", "schedule": timedelta(minutes=15)},
+    "voucher-usage": {"task": "apps.hotspot.tasks.update_voucher_usage", "schedule": timedelta(minutes=5)},
     "resume-pauses": {"task": "apps.billing.tasks.resume_due_pauses", "schedule": timedelta(minutes=15)},
     "offpeak-start": {"task": "apps.billing.tasks.offpeak_boost_start", "schedule": crontab(hour=1, minute=0)},
     "offpeak-end": {"task": "apps.billing.tasks.offpeak_boost_end", "schedule": crontab(hour=6, minute=0)},

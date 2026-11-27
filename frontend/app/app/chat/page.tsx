@@ -45,7 +45,7 @@ export default function Chat() {
             {m.content}
             {m.actions && m.actions.length > 0 && (
               <div className="row" style={{ marginTop: "0.6rem" }}>
-                {m.actions.map((a, j) => <button key={j} className="btn small gold" onClick={() => router.push(routes[a.action] || "/app")}>{a.label}</button>)}
+                {m.actions.map((a, j) => <button key={j} className="btn small accent" onClick={() => router.push(routes[a.action] || "/app")}>{a.label}</button>)}
               </div>
             )}
           </div>

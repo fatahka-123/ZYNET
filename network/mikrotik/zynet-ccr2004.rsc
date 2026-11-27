@@ -106,6 +106,8 @@ add address=10.30.0.0/22 gateway=10.30.0.1 dns-server=10.30.0.1
 # ---------- Public hotspot ----------
 /ip hotspot profile add name=zynet-hotspot hotspot-address=10.30.0.1 dns-name=wifi.zynet.co.ke html-directory=hotspot \
     login-by=http-pap,mac-cookie use-radius=yes radius-accounting=yes radius-interim-update=5m
+# One device per code: shared-users=1 here, plus Simultaneous-Use=1 and Calling-Station-Id (the device MAC)
+# locked in RADIUS by the backend. Data packages end automatically via Mikrotik-Total-Limit from RADIUS.
 /ip hotspot user profile set [find default=yes] shared-users=1 keepalive-timeout=5m status-autorefresh=1m
 /ip hotspot add name=zynet-hotspot interface=vlan30-hotspot address-pool=pool-hotspot profile=zynet-hotspot disabled=no
 # Let people reach the payment portal and M-Pesa before they log in:
@@ -113,6 +115,7 @@ add address=10.30.0.0/22 gateway=10.30.0.1 dns-server=10.30.0.1
 add dst-host=zynet.co.ke
 add dst-host=*.zynet.co.ke
 add dst-host=fonts.gstatic.com
+add dst-host=wifi.zynet.co.ke
 /ip hotspot walled-garden ip
 add dst-address=10.255.0.0/24 action=accept comment="Zynet cloud over VPN"
 

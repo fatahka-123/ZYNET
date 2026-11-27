@@ -54,7 +54,7 @@ export default function Home() {
           </div>
         </div>
         <div className="row">
-          <button className="btn gold" onClick={() => setPayOpen(true)}>{t("renew")}</button>
+          <button className="btn accent" onClick={() => setPayOpen(true)}>{t("renew")}</button>
           <Link className="btn ghost" href="/app/plans">{t("upgrade")}</Link>
         </div>
       </section>

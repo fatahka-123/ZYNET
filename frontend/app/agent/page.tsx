@@ -35,7 +35,7 @@ export default function AgentHome() {
         <select aria-label="Package" required value={voucher.plan} onChange={(e) => setVoucher({ ...voucher, plan: e.target.value })}>
           <option value="">Choose package</option>{(plans.data || []).map((p) => <option key={p.code} value={p.code}>{p.name}: {ksh(p.price)}</option>)}</select>
         <input aria-label="Buyer phone" placeholder="Buyer's phone (optional, to SMS the code)" value={voucher.buyer_phone} onChange={(e) => setVoucher({ ...voucher, buyer_phone: e.target.value })} />
-        <button className="btn gold">Collect cash and get code</button>
+        <button className="btn accent">Collect cash and get code</button>
       </form>
       <form className="panel stack" onSubmit={run(async () => {
         const r = await api("agent/renew/", { body: renew });

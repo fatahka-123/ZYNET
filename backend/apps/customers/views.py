@@ -156,7 +156,7 @@ def plans(request):
     return Response([
         {"code": p.code, "name": p.name, "download_mbps": p.download_mbps, "upload_mbps": p.upload_mbps,
          "duration": p.duration, "duration_count": p.duration_count, "hours": p.hours, "price": p.price,
-         "is_hotspot": p.is_hotspot, "is_business": p.is_business}
+         "is_hotspot": p.is_hotspot, "is_business": p.is_business, "data_cap_mb": p.data_cap_mb}
         for p in qs
     ])
 
@@ -223,7 +223,7 @@ def voucher_login(request):
     except ValueError as exc:
         audit("voucher.failed", "", {"ip": client_ip(request)})
         return Response({"detail": str(exc)}, status=400)
-    return Response({"plan": v.plan.name, "expires_at": v.expires_at})
+    return Response({"plan": v.plan.name, "expires_at": v.expires_at, "remaining_mb": v.remaining_mb})
 
 
 voucher_login.cls.throttle_scope = "voucher"

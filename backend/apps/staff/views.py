@@ -63,6 +63,7 @@ def dashboard(request):
         "payments_today": {"count": paid_today.count(), "total": paid_today.aggregate(t=Sum("amount"))["t"] or 0},
         "unmatched_payments": Payment.objects.filter(status="unmatched").count(),
         "open_tickets": Ticket.objects.exclude(status="resolved").count(),
+        "pause_requests": __import__("apps.billing.models", fromlist=["PauseRequest"]).PauseRequest.objects.filter(status="pending").count(),
         "open_incidents": Incident.objects.exclude(status="resolved").count(),
         "sites": {"online": Site.objects.filter(is_online=True).count(), "offline": Site.objects.filter(is_online=False).count()},
         "jobs_today": InstallationJob.objects.filter(scheduled_for__date=today).count(),
@@ -476,3 +477,40 @@ def audit_log(request):
         qs = qs.filter(action__startswith=request.query_params["action"])
     return Response([{"at": a.at, "who": a.actor_label, "action": a.action, "target": a.target, "data": a.data, "ip": a.ip}
                      for a in qs[:300]])
+
+
+# ---------- Pause requests ----------
+
+@api_view(["GET"])
+@permission_classes([HasRole.of("admin", "support")])
+def pause_requests(request):
+    from apps.billing.models import PauseRequest
+
+    qs = PauseRequest.objects.select_related("customer", "decided_by")
+    status = request.query_params.get("status", "pending")
+    if status != "all":
+        qs = qs.filter(status=status)
+    return Response([{"id": r.pk, "customer": r.customer.full_name, "account": r.customer.account_number,
+                      "phone": r.customer.phone, "days": r.days, "start_date": r.start_date, "reason": r.reason,
+                      "status": r.status, "decided_by": r.decided_by and r.decided_by.username, "staff_note": r.staff_note,
+                      "created_at": r.created_at} for r in qs[:200]])
+
+
+@api_view(["POST"])
+@permission_classes([Admin])
+def pause_decide(request, request_id):
+    """Only admins (and the owner) approve or decline pauses."""
+    from apps.billing.models import PauseRequest
+    from apps.billing.services import decide_pause
+
+    r = PauseRequest.objects.filter(pk=request_id).select_related("customer").first()
+    if not r:
+        return Response(status=404)
+    decision = request.data.get("decision")
+    if decision not in ("approve", "reject"):
+        return Response({"detail": "decision must be approve or reject"}, status=400)
+    try:
+        r = decide_pause(r, decision == "approve", request.user, str(request.data.get("note", "")))
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response({"status": r.status})

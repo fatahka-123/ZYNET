@@ -10,7 +10,7 @@ export default function Home() {
           <h1>Internet from orbit, switched on the moment you pay.</h1>
           <p className="lede">Zynet brings Starlink-fast internet to your home over our own local network. Pay with M-Pesa or your bank, and you're online in seconds. No queues, no calls.</p>
           <div className="row">
-            <Link className="btn gold" href="/coverage">Check my coverage</Link>
+            <Link className="btn accent" href="/coverage">Check my coverage</Link>
             <Link className="btn ghost" href="/plans">See plans</Link>
           </div>
           <small>Already a customer? <Link href="/login">Sign in</Link> or <Link href="/pay">pay for someone</Link>.</small>
@@ -51,7 +51,7 @@ export default function Home() {
             <h2>Out and about? Use Zynet hotspots.</h2>
             <p style={{ opacity: 0.85 }}>Join the Zynet Wi-Fi, pick an hour, a day or a week, pay with M-Pesa on the page, and browse. Home subscribers roam free.</p>
           </div>
-          <Link className="btn gold" href="/hotspots">Find a hotspot</Link>
+          <Link className="btn accent" href="/hotspots">Find a hotspot</Link>
         </div>
       </section>
     </>

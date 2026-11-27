@@ -24,9 +24,11 @@ class LoggingRadiusBackend:
         RadiusAction.objects.create(username=username, action=action, payload=payload)
         log.info("RADIUS %s %s %s", action, username, payload)
 
-    def upsert_user(self, username, password, rate_limit, expires_at, kind="pppoe", address_list=""):
+    def upsert_user(self, username, password, rate_limit, expires_at, kind="pppoe", address_list="",
+                    data_limit_mb=None, lock_mac=""):
         self._record(username, "upsert", {"rate_limit": rate_limit, "expires_at": expires_at.isoformat(),
-                                          "kind": kind, "address_list": address_list})
+                                          "kind": kind, "address_list": address_list,
+                                          "data_limit_mb": data_limit_mb, "lock_mac": lock_mac})
 
     def disable_user(self, username):
         self._record(username, "disable", {})
@@ -50,7 +52,8 @@ class FreeRadiusSQLBackend(LoggingRadiusBackend):
         with connections[self.alias].cursor() as cur:
             cur.execute(sql, params)
 
-    def upsert_user(self, username, password, rate_limit, expires_at, kind="pppoe", address_list=""):
+    def upsert_user(self, username, password, rate_limit, expires_at, kind="pppoe", address_list="",
+                    data_limit_mb=None, lock_mac=""):
         self._exec("DELETE FROM radcheck WHERE username=%s", [username])
         self._exec("DELETE FROM radreply WHERE username=%s", [username])
         self._exec(
@@ -70,7 +73,20 @@ class FreeRadiusSQLBackend(LoggingRadiusBackend):
                 "INSERT INTO radreply (username, attribute, op, value) VALUES (%s,'Mikrotik-Address-List',':=',%s)",
                 [username, address_list],
             )
-        super().upsert_user(username, "***", rate_limit, expires_at, kind, address_list)
+        if kind == "hotspot":
+            # One device at a time, and only the device that first used the code.
+            self._exec("INSERT INTO radcheck (username, attribute, op, value) VALUES (%s,'Simultaneous-Use',':=','1')", [username])
+            if lock_mac:
+                self._exec("INSERT INTO radcheck (username, attribute, op, value) VALUES (%s,'Calling-Station-Id','==',%s)",
+                           [username, lock_mac.upper()])
+        if data_limit_mb:
+            # MikroTik cuts the session when this many bytes (down + up) have been used.
+            total = int(data_limit_mb) * 1_048_576
+            self._exec("INSERT INTO radreply (username, attribute, op, value) VALUES (%s,'Mikrotik-Total-Limit',':=',%s)",
+                       [username, str(total % 4_294_967_296)])
+            self._exec("INSERT INTO radreply (username, attribute, op, value) VALUES (%s,'Mikrotik-Total-Limit-Gigawords',':=',%s)",
+                       [username, str(total // 4_294_967_296)])
+        super().upsert_user(username, "***", rate_limit, expires_at, kind, address_list, data_limit_mb, lock_mac)
 
     def disable_user(self, username):
         self._exec(

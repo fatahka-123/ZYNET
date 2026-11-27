@@ -32,6 +32,7 @@ export default function Overview() {
     ["Paid today", `${ksh(d.payments_today.total)}`, `${d.payments_today.count} payments`],
     ["Unmatched payments", d.unmatched_payments, "/admin/payments?status=unmatched"],
     ["Open tickets", d.open_tickets, "/admin/tickets"],
+    ["Pause requests", d.pause_requests, "/admin/pauses"],
     ["Outages", d.open_incidents, "/admin/network"],
     ["Sites online", `${d.sites.online} / ${d.sites.online + d.sites.offline}`],
     ["Jobs today", d.jobs_today, "/admin/jobs"],

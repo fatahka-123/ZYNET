@@ -25,3 +25,8 @@ def offpeak_boost_start():
 @shared_task
 def offpeak_boost_end():
     return services.offpeak_boost(False)
+
+
+@shared_task
+def start_due_pauses():
+    return services.start_due_pauses()

@@ -24,7 +24,8 @@ def create_voucher(plan, buyer_phone="", buyer=None, sold_via="mpesa"):
         if not Voucher.objects.filter(code_hash=h).exists():
             break
     voucher = Voucher.objects.create(
-        code_hash=h, code_hint=code[-4:], plan=plan, buyer_phone=buyer_phone, buyer=buyer, sold_via=sold_via
+        code_hash=h, code_hint=code[-4:], plan=plan, buyer_phone=buyer_phone, buyer=buyer, sold_via=sold_via,
+        data_limit_mb=plan.data_cap_mb,
     )
     audit("voucher.created", f"voucher:{voucher.pk}", {"plan": plan.code, "via": sold_via})
     return voucher, code
@@ -40,18 +41,112 @@ def redeem_voucher(code, mac_address="", now=None):
     if voucher.status == Voucher.Status.ACTIVE and voucher.expires_at and voucher.expires_at <= now:
         voucher.status = Voucher.Status.EXPIRED
         voucher.save(update_fields=["status"])
+    if voucher.status == Voucher.Status.USED_UP:
+        raise ValueError("The data on this code is used up. Buy a new package to keep browsing.")
     if voucher.status in (Voucher.Status.EXPIRED, Voucher.Status.REVOKED):
-        raise ValueError("This voucher has expired")
+        raise ValueError("This code has expired. Buy a new package to keep browsing.")
+    mac = (mac_address or "").strip().upper().replace("-", ":")
+    if voucher.mac_address and mac and mac != voucher.mac_address:
+        audit("voucher.share_blocked", f"voucher:{voucher.pk}", {"mac": mac})
+        raise ValueError("This code is already in use on another device. Each code works on one device only.")
     if voucher.status == Voucher.Status.UNUSED:
         voucher.status = Voucher.Status.ACTIVE
         voucher.activated_at = now
         voucher.expires_at = now + timedelta(hours=voucher.plan.hours)
-    if mac_address:
-        voucher.mac_address = mac_address.upper()
+    if mac and not voucher.mac_address:
+        voucher.mac_address = mac  # locked to this device from now on
     voucher.save()
     clean = code.strip().upper().replace("-", "").replace(" ", "")
-    radius().upsert_user(clean, clean, voucher.plan.rate_limit, voucher.expires_at, kind="hotspot")
+    radius().upsert_user(clean, clean, voucher.plan.rate_limit, voucher.expires_at, kind="hotspot",
+                         data_limit_mb=voucher.remaining_mb if voucher.data_limit_mb else None, lock_mac=voucher.mac_address)
     return voucher
+
+
+LOW_DATA_SHARE = 0.8          # warn at 80% used
+LOW_TIME = timedelta(minutes=15)
+
+
+def _tell_buyer(voucher, text):
+    from apps.notifications.services import _sms_backend
+
+    phone = voucher.buyer_phone or (voucher.buyer and voucher.buyer.phone)
+    if phone:
+        try:
+            _sms_backend().send(phone, text)
+        except Exception:  # never block usage tracking on SMS
+            pass
+
+
+def mb(n):
+    return f"{n / 1024:.1f} GB" if n >= 1024 else f"{n} MB"
+
+
+def apply_voucher_usage(voucher, used_mb, now=None):
+    """Called with fresh usage (from RADIUS accounting). Sends 'almost finished' and 'finished' alerts once each."""
+    now = now or timezone.now()
+    voucher.used_mb = max(voucher.used_mb, int(used_mb))
+    voucher.last_usage_at = now
+    fields = ["used_mb", "last_usage_at"]
+    limit = voucher.data_limit_mb
+    left_time = voucher.expires_at - now if voucher.expires_at else None
+    if limit and voucher.used_mb >= limit:
+        voucher.status = Voucher.Status.USED_UP
+        fields.append("status")
+        if not voucher.finished_notified:
+            voucher.finished_notified = True
+            fields.append("finished_notified")
+            _tell_buyer(voucher, f"Zynet Wi-Fi: your {voucher.plan.name} data is finished. "
+                                 "Tap the Zynet Wi-Fi page or go to wifi.zynet.co.ke to buy another package.")
+    elif not voucher.low_notified and (
+        (limit and voucher.used_mb >= limit * LOW_DATA_SHARE) or (left_time is not None and left_time <= LOW_TIME)
+    ):
+        voucher.low_notified = True
+        fields.append("low_notified")
+        if limit and voucher.used_mb >= limit * LOW_DATA_SHARE:
+            msg = f"Zynet Wi-Fi: only {mb(limit - voucher.used_mb)} left on your {voucher.plan.name} package."
+        else:
+            msg = f"Zynet Wi-Fi: your {voucher.plan.name} package ends in {int(left_time.total_seconds() // 60)} minutes."
+        _tell_buyer(voucher, msg + " Buy more at wifi.zynet.co.ke so you stay connected.")
+    voucher.save(update_fields=fields)
+    return voucher
+
+
+def update_voucher_usage():
+    """Every 5 minutes: read hotspot usage from FreeRADIUS accounting and apply it to each active code."""
+    from django.conf import settings
+    from django.db import connections
+
+    if "radius" not in settings.DATABASES:
+        return 0
+    active = {v.code_hash: v for v in Voucher.objects.filter(status=Voucher.Status.ACTIVE).select_related("plan", "buyer")}
+    if not active:
+        return 0
+    with connections["radius"].cursor() as cur:
+        cur.execute("SELECT username, COALESCE(SUM(acctinputoctets + acctoutputoctets), 0) FROM radacct "
+                    "WHERE acctstarttime > now() - interval '45 days' GROUP BY username")
+        rows = cur.fetchall()
+    n = 0
+    for username, total in rows:
+        v = active.get(hash_code(username))
+        if v:
+            apply_voucher_usage(v, int(total) // 1_048_576)
+            n += 1
+    return n
+
+
+def session_for_mac(mac, now=None):
+    now = now or timezone.now()
+    mac = (mac or "").strip().upper().replace("-", ":")
+    if not mac:
+        return None
+    v = (Voucher.objects.filter(mac_address=mac).exclude(status=Voucher.Status.UNUSED)
+         .select_related("plan").order_by("-activated_at").first())
+    if not v:
+        return None
+    if v.status == Voucher.Status.ACTIVE and v.expires_at and v.expires_at <= now:
+        v.status = Voucher.Status.EXPIRED
+        v.save(update_fields=["status"])
+    return v
 
 
 def expire_vouchers(now=None):

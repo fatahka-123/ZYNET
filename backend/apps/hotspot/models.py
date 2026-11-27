@@ -26,6 +26,7 @@ class Voucher(models.Model):
         UNUSED = "unused", "Unused"
         ACTIVE = "active", "In use"
         EXPIRED = "expired", "Expired"
+        USED_UP = "used_up", "Data used up"
         REVOKED = "revoked", "Revoked"
 
     code_hash = models.CharField(max_length=64, unique=True)
@@ -35,13 +36,23 @@ class Voucher(models.Model):
     buyer_phone = models.CharField(max_length=15, blank=True)
     buyer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.SET_NULL)
     sold_via = models.CharField(max_length=20, default="mpesa")  # mpesa, agent, batch, reward
+    # Locked to the first device that uses it: the code can't be shared once it's authorised.
     mac_address = models.CharField(max_length=17, blank=True)
+    data_limit_mb = models.PositiveIntegerField(null=True, blank=True)  # None = unlimited
+    used_mb = models.PositiveIntegerField(default=0)
+    low_notified = models.BooleanField(default=False)
+    finished_notified = models.BooleanField(default=False)
+    last_usage_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     activated_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"…{self.code_hint} {self.plan.code} {self.status}"
+
+    @property
+    def remaining_mb(self):
+        return None if self.data_limit_mb is None else max(self.data_limit_mb - self.used_mb, 0)
 
 
 class Coupon(models.Model):

@@ -321,3 +321,75 @@ def reward_referral_if_first_payment(customer):
     notify(referrer, "referral", f"{customer.full_name.split()[0]} joined Zynet with your code. KSh {REFERRAL_REWARD:,.0f} added to your wallet!")
     audit("referral.rewarded", customer.account_number, {"referrer": referrer.account_number})
     return True
+
+
+# ---------------- Pause requests (admin approval) ----------------
+
+def request_pause(customer, days, start_date, reason="", now=None):
+    from .models import PauseRequest
+
+    now = now or timezone.now()
+    sub = Subscription.objects.filter(customer=customer).first()
+    if not sub or sub.status != Subscription.Status.ACTIVE:
+        raise ValueError("Only an active plan can be paused.")
+    if start_date < timezone.localdate(now) or start_date > timezone.localdate(now) + timedelta(days=60):
+        raise ValueError("Choose a start date between today and 60 days from now.")
+    used = sub.pause_days_used if sub.pause_year == now.year else 0
+    if days < 1 or used + days > MAX_PAUSE_DAYS_PER_YEAR:
+        raise ValueError(f"You can pause up to {MAX_PAUSE_DAYS_PER_YEAR - used} more days this year.")
+    if PauseRequest.objects.filter(customer=customer, status__in=["pending", "approved"]).exists():
+        raise ValueError("You already have a pause request waiting.")
+    req = PauseRequest.objects.create(customer=customer, days=days, start_date=start_date, reason=reason[:255])
+    audit("pause.requested", customer.account_number, {"days": days, "start": str(start_date)})
+    notify(customer, "pause_requested", f"We've received your request to pause for {days} days from {start_date:%a %d %b}. "
+                                        "You'll get an SMS when it's approved.")
+    return req
+
+
+@transaction.atomic
+def decide_pause(req, approve, staff, note="", now=None):
+    from .models import PauseRequest
+
+    now = now or timezone.now()
+    req = PauseRequest.objects.select_for_update().get(pk=req.pk)
+    if req.status != PauseRequest.Status.PENDING:
+        raise ValueError("This request has already been decided.")
+    req.decided_by, req.decided_at, req.staff_note = staff, now, note[:255]
+    if not approve:
+        req.status = PauseRequest.Status.REJECTED
+        req.save()
+        msg = "Your pause request was not approved."
+        notify(req.customer, "pause_rejected", msg + (f" Note: {note}" if note else " Contact support for help."))
+        audit("pause.rejected", req.customer.account_number, {"note": note}, actor=staff)
+        return req
+    req.status = PauseRequest.Status.APPROVED
+    req.save()
+    audit("pause.approved", req.customer.account_number, {"days": req.days}, actor=staff)
+    if req.start_date <= timezone.localdate(now):
+        start_approved_pause(req, now)
+    else:
+        notify(req.customer, "pause_approved", f"Approved: your plan will pause on {req.start_date:%a %d %b} for {req.days} days.")
+    return req
+
+
+def start_approved_pause(req, now=None):
+    from .models import PauseRequest
+
+    pause_subscription(req.customer, req.days, now=now)
+    req.status = PauseRequest.Status.ACTIVE
+    req.save(update_fields=["status"])
+
+
+def start_due_pauses(now=None):
+    from .models import PauseRequest
+
+    now = now or timezone.now()
+    n = 0
+    for req in PauseRequest.objects.filter(status="approved", start_date__lte=timezone.localdate(now)).select_related("customer"):
+        try:
+            start_approved_pause(req, now)
+            n += 1
+        except ValueError:
+            req.status, req.staff_note = PauseRequest.Status.CANCELLED, "Plan was not active on the start date"
+            req.save(update_fields=["status", "staff_note"])
+    return n

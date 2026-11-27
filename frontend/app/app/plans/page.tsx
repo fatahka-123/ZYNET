@@ -45,7 +45,7 @@ export default function Plans() {
               <tr><td><strong>You pay now</strong></td><td className="num"><strong>{ksh(quote.amount_to_pay)}</strong></td></tr>
             </tbody></table>
             <small>Your renewal date stays {dateTime(quote.renewal_date_unchanged)}. The new speed applies the moment payment is confirmed.</small>
-            <button className="btn gold block" onClick={() => { setMode(null); setPayOpen(true); }}>Pay {ksh(quote.amount_to_pay)} and upgrade</button>
+            <button className="btn accent block" onClick={() => { setMode(null); setPayOpen(true); }}>Pay {ksh(quote.amount_to_pay)} and upgrade</button>
           </div>
         )}
         {mode === "downgrade" && (

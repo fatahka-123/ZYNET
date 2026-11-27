@@ -5,12 +5,16 @@
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0B2350",
-  "theme_color": "#0B2350",
+  "background_color": "#070C18",
+  "theme_color": "#070C18",
   "icons": [
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Zynet Wi-Fi", "url": "/hotspot" },
     { "name": "Pay", "url": "/app/pay" },
     { "name": "Diagnose my internet", "url": "/app/doctor" },
     { "name": "Chat with Zyra", "url": "/app/chat" }

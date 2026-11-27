@@ -1,74 +1,85 @@
-/* Zynet design system: "equatorial dusk".
-   Navy of the night sky an orbit passes through, the gold glint of a satellite at sunrise. */
+/* Zynet design system, taken from the Zynet logo: deep night navy, orbit blue, satellite cyan. */
 @import "@fontsource/sora/500.css";
 @import "@fontsource/sora/600.css";
 @import "@fontsource/sora/700.css";
 @import "@fontsource/figtree/400.css";
 @import "@fontsource/figtree/500.css";
 @import "@fontsource/figtree/600.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
 
 :root,
 [data-theme="daylight"] {
-  --bg: #f4f7fb;
+  /* Zynet brand, from the logo: deep night navy, orbit blue, satellite cyan, ice. */
+  --bg: #f3f7fc;
   --surface: #ffffff;
-  --surface-2: #e9eef6;
-  --text: #0b2350;
-  --text-muted: #53627c;
-  --primary: #0b2350;
+  --surface-2: #e6eef8;
+  --text: #0a1630;
+  --text-muted: #4c5d78;
+  --primary: #0a1630;
   --on-primary: #ffffff;
-  --accent: #f2b33d;
-  --on-accent: #2a1a00;
+  --accent: #1672c4;
+  --on-accent: #ffffff;
+  --glow: #3fc9ee;
   --ok: #0e8a7c;
   --warn: #a86400;
   --bad: #b42318;
-  --line: #d6deea;
-  --orbit: #9fb0cc;
+  --line: #d5dfec;
+  --orbit: #9cb6d6;
+  --hero: #0a1630;
+  --on-hero: #ffffff;
+  --logo-sat: #0a1630;
+  --logo-core: #bfeefa;
   color-scheme: light;
 }
 [data-theme="midnight"] {
-  --bg: #081733;
-  --surface: #0f2247;
-  --surface-2: #16305e;
-  --text: #eef3fb;
-  --text-muted: #a5b4cf;
-  --primary: #f2b33d;
-  --on-primary: #2a1a00;
-  --accent: #f2b33d;
-  --on-accent: #2a1a00;
+  --bg: #070c18;
+  --surface: #0d172b;
+  --surface-2: #142240;
+  --text: #eaf4fb;
+  --text-muted: #9db3cc;
+  --primary: #3fc9ee;
+  --on-primary: #04182c;
+  --accent: #3fc9ee;
+  --on-accent: #04182c;
+  --glow: #7fe3f5;
   --ok: #3ccfb9;
   --warn: #f7c96b;
   --bad: #ff8a7a;
-  --line: #24406f;
-  --orbit: #3b5a8f;
-  --hero: #16305e;
+  --line: #1f2a3d;
+  --orbit: #2c4a73;
+  --hero: #0f2140;
   --on-hero: #ffffff;
+  --logo-sat: #ffffff;
+  --logo-core: #e6f8fd;
   color-scheme: dark;
 }
 [data-theme="savanna"] {
   --bg: #fbf5ea; --surface: #ffffff; --surface-2: #f3e6cf; --text: #3a2008; --text-muted: #7a5a3a;
   --primary: #9a4a12; --on-primary: #ffffff; --accent: #d98e04; --on-accent: #2a1a00;
-  --ok: #3f6212; --warn: #a16207; --bad: #9f1239; --line: #ead7b8; --orbit: #d6b98f; color-scheme: light;
+  --ok: #3f6212; --warn: #a16207; --bad: #9f1239; --line: #ead7b8; --orbit: #d6b98f; --glow: #f2b33d; --logo-sat: #3a2008; --logo-core: #bfeefa; color-scheme: light;
 }
 [data-theme="forest"] {
   --bg: #f1f7f2; --surface: #ffffff; --surface-2: #dcebe0; --text: #0f2a1a; --text-muted: #44624f;
   --primary: #145a36; --on-primary: #ffffff; --accent: #c99a2e; --on-accent: #241800;
-  --ok: #15803d; --warn: #a16207; --bad: #b91c1c; --line: #cfe1d4; --orbit: #9cc2a8; color-scheme: light;
+  --ok: #15803d; --warn: #a16207; --bad: #b91c1c; --line: #cfe1d4; --orbit: #9cc2a8; --glow: #7fe3a5; --logo-sat: #0f2a1a; --logo-core: #bfeefa; color-scheme: light;
 }
 [data-theme="ocean"] {
   --bg: #eef9fa; --surface: #ffffff; --surface-2: #d5eff2; --text: #083344; --text-muted: #36687a;
   --primary: #0b5f73; --on-primary: #ffffff; --accent: #f2b33d; --on-accent: #2a1a00;
-  --ok: #047857; --warn: #b45309; --bad: #be123c; --line: #c3e6eb; --orbit: #8ccbd5; color-scheme: light;
+  --ok: #047857; --warn: #b45309; --bad: #be123c; --line: #c3e6eb; --orbit: #8ccbd5; --glow: #3fc9ee; --logo-sat: #083344; --logo-core: #bfeefa; color-scheme: light;
 }
 [data-theme="high_contrast"] {
   --bg: #000000; --surface: #000000; --surface-2: #1a1a1a; --text: #ffffff; --text-muted: #ffe500;
   --primary: #ffe500; --on-primary: #000000; --accent: #ffe500; --on-accent: #000000;
-  --ok: #00ff7f; --warn: #ffe500; --bad: #ff6b6b; --line: #ffffff; --orbit: #ffffff; --hero: #1a1a1a; --on-hero: #ffffff; color-scheme: dark;
+  --ok: #00ff7f; --warn: #ffe500; --bad: #ff6b6b; --line: #ffffff; --orbit: #ffffff; --hero: #1a1a1a; --on-hero: #ffffff; --glow: #ffe500; --logo-sat: #ffffff; --logo-core: #e6f8fd; color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) {
-    --bg: #081733; --surface: #0f2247; --surface-2: #16305e; --text: #eef3fb; --text-muted: #a5b4cf;
-    --primary: #f2b33d; --on-primary: #2a1a00; --accent: #f2b33d; --on-accent: #2a1a00;
-    --ok: #3ccfb9; --warn: #f7c96b; --bad: #ff8a7a; --line: #24406f; --orbit: #3b5a8f; --hero: #16305e; --on-hero: #ffffff; color-scheme: dark;
+    --bg: #070c18; --surface: #0d172b; --surface-2: #142240; --text: #eaf4fb; --text-muted: #9db3cc;
+    --primary: #3fc9ee; --on-primary: #04182c; --accent: #3fc9ee; --on-accent: #04182c; --glow: #7fe3f5;
+    --ok: #3ccfb9; --warn: #f7c96b; --bad: #ff8a7a; --line: #1f2a3d; --orbit: #2c4a73;
+    --hero: #0f2140; --on-hero: #ffffff; --logo-sat: #ffffff; --logo-core: #e6f8fd; color-scheme: dark;
   }
 }
 
@@ -121,7 +132,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
   background: var(--primary); color: var(--on-primary);
 }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn.gold { background: var(--accent); color: var(--on-accent); }
+.btn.accent { background: var(--accent); color: var(--on-accent); }
+.hero-panel .btn.accent, .hero-dark .btn.accent { background: var(--glow); color: #04182c; }
 .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
 .btn.danger { background: transparent; color: var(--bad); border-color: currentColor; }
 .btn.small { min-height: 36px; padding: 0 0.85rem; font-size: 0.9rem; }
@@ -155,6 +167,10 @@ th { font-weight: 600; color: var(--text-muted); background: var(--surface-2); }
 tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* ---------- Brand wordmark ---------- */
+.wordmark { font-family: "Inter", system-ui, sans-serif; font-weight: 600; letter-spacing: 0.18em; }
+.tagline { font-family: "Inter", system-ui, sans-serif; font-weight: 500; letter-spacing: 0.32em; opacity: 0.72; }
+
 /* ---------- Big numbers ---------- */
 .stat { font-family: "Sora", sans-serif; font-size: 1.85rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
 
@@ -176,7 +192,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .orbit-sat { offset-path: path("M40 300 C 120 40, 420 20, 470 250"); offset-rotate: auto; animation: travel 3.6s cubic-bezier(.45,.05,.3,1) 0.3s both; }
 @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 .house-window { animation: glow 0.6s ease-out 3.8s both; }
-@keyframes glow { from { fill: var(--surface-2); } to { fill: var(--accent); } }
+@keyframes glow { from { fill: var(--surface-2); } to { fill: var(--glow); } }
 
 /* ---------- Customer app shell ---------- */
 .app-shell { min-height: 100dvh; padding-bottom: 88px; }
@@ -193,7 +209,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .ring { width: 132px; height: 132px; }
 .ring circle { fill: none; stroke-width: 10; }
 .ring .track { stroke: color-mix(in srgb, var(--on-hero, var(--on-primary)) 18%, transparent); }
-.ring .fill { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 0.8s ease; }
+.ring .fill { stroke: var(--glow); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 0.8s ease; }
 
 .list-link { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.95rem 1rem; text-decoration: none; border-bottom: 1px solid var(--line); }
 .list-link:last-child { border-bottom: 0; }
@@ -228,3 +244,20 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .code { font-family: "Sora", sans-serif; font-size: 2rem; font-weight: 700; letter-spacing: 0.12em; }
 input[type="range"] { accent-color: var(--accent); min-height: 32px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+/* ---------- Zynet Wi-Fi portal ---------- */
+.portal { min-height: 100dvh; }
+.portal-head { background: #070c18; padding: 0.9rem 1rem; display: flex; justify-content: center; margin-bottom: 1.25rem; }
+.wifi-entry { display: flex; align-items: center; gap: 1rem; width: 100%; padding: 1rem; border-radius: 22px; cursor: pointer;
+  background: var(--surface); border: 1.5px solid var(--line); color: var(--text); font: inherit; }
+.wifi-entry:hover { border-color: var(--accent); }
+.pkg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
+.pkg { display: grid; gap: 2px; padding: 0.85rem 0.9rem; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); cursor: pointer; }
+.pkg:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pkg.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow) 35%, transparent); }
+.pkg-price { font-family: "Sora", sans-serif; font-weight: 700; font-size: 1.3rem; }
+.pkg-data { font-weight: 600; }
+.pkg-meta { font-size: 0.85rem; color: var(--text-muted); }
+.meter { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.meter span { display: block; height: 100%; border-radius: 6px; transition: width 0.6s ease; }
+.panel.low { border-color: var(--warn); }

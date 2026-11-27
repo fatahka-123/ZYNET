@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMe } from "@/components/MeContext";
 import { Spinner } from "@/components/ui";
 import { api, session } from "@/lib/api";
@@ -13,7 +13,11 @@ export default function Settings() {
   const { lang, setLang, t } = useI18n();
   const router = useRouter();
   const [days, setDays] = useState(7);
+  const [start, setStart] = useState(new Date().toISOString().slice(0, 10));
+  const [reason, setReason] = useState("");
+  const [pauseReq, setPauseReq] = useState<any>(null);
   const [msg, setMsg] = useState("");
+  useEffect(() => { api("billing/pause/").then((r) => setPauseReq(r.request)).catch(() => {}); }, [me?.subscription?.status]);
   if (!me) return <Spinner />;
 
   const patch = async (body: any) => { await api("me/", { method: "PATCH", body }); await reload(); };
@@ -31,9 +35,10 @@ export default function Settings() {
       setMsg("Push notifications are on."); reload();
     } catch { setMsg("Notifications were blocked. You can allow them in your browser settings."); }
   }
-  async function pause() {
-    setMsg("");
-    try { const r = await api("billing/pause/", { body: { days } }); setMsg(`Paused until ${dateTime(r.paused_until)}.`); reload(); } catch (e: any) { setMsg(e.message); }
+  async function requestPause(e: React.FormEvent) {
+    e.preventDefault(); setMsg("");
+    try { const r = await api("billing/pause/", { body: { days, start_date: start, reason } }); setPauseReq(r.request); setMsg("Request sent. You'll get an SMS once it's approved."); }
+    catch (e: any) { setMsg(e.message); }
   }
   async function resume() { try { await api("billing/resume/", { method: "POST" }); reload(); } catch (e: any) { setMsg(e.message); } }
   async function exportData() {
@@ -88,14 +93,25 @@ export default function Settings() {
         <h3>Travelling?</h3>
         {me.subscription?.status === "paused" ? (
           <><p>Your plan is paused until {dateTime(me.subscription.paused_until)}.</p><button className="btn" onClick={resume}>Resume now</button></>
-        ) : (
-          <div className="row">
-            <span>Pause my plan for</span>
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))} style={{ width: "auto" }} aria-label="Days">{[3, 5, 7, 10, 14].map((d) => <option key={d} value={d}>{d} days</option>)}</select>
-            <button className="btn ghost" onClick={pause}>Pause</button>
+        ) : pauseReq && (pauseReq.status === "pending" || pauseReq.status === "approved") ? (
+          <div className="alert">
+            Pause for {pauseReq.days} days from {new Date(pauseReq.start_date).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}: <strong>{pauseReq.status_label}</strong>.
+            {pauseReq.status === "pending" && " Our team reviews requests quickly; you'll get an SMS."}
           </div>
+        ) : (
+          <form className="stack" onSubmit={requestPause}>
+            {pauseReq?.status === "rejected" && <div className="alert bad">Your last request wasn't approved{pauseReq.staff_note ? `: ${pauseReq.staff_note}` : "."}</div>}
+            <p className="muted" style={{ margin: 0 }}>Ask to pause your plan while you're away. Your remaining days are kept. Pauses are approved by our team.</p>
+            <div className="row">
+              <label className="field" style={{ flex: 1 }}><span>From</span><input type="date" required min={new Date().toISOString().slice(0, 10)} value={start} onChange={(e) => setStart(e.target.value)} /></label>
+              <label className="field" style={{ flex: 1 }}><span>For</span>
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[3, 5, 7, 10, 14].map((d) => <option key={d} value={d}>{d} days</option>)}</select></label>
+            </div>
+            <label className="field"><span>Reason (optional)</span><input value={reason} maxLength={255} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Travelling upcountry" /></label>
+            <button className="btn ghost">Request pause</button>
+          </form>
         )}
-        <small>Up to 14 days a year. Your remaining days are kept.</small>
+        <small>Up to 14 days a year.</small>
       </section>
 
       <section className="panel stack">

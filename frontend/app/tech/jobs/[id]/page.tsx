@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useApi, Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 
-/** Signal quality bands for 5 GHz CPEs (dBm): the meter turns gold when aiming is good enough. */
+/** Signal quality bands for 5 GHz CPEs (dBm): the meter turns bright when aiming is good enough. */
 function AlignmentMeter() {
   const [dbm, setDbm] = useState(-75);
   const [peak, setPeak] = useState(-90);
@@ -75,7 +75,7 @@ export default function JobDetail() {
         <div className="row"><button type="button" className="btn ghost" onClick={() => file.current?.click()}>Add installation photos ({photos.length})</button></div>
         <input ref={file} type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => setPhotos([...photos, ...Array.from(e.target.files || [])].slice(0, 6))} />
         {msg && <div className="alert bad">{msg}</div>}
-        <button className="btn gold block" disabled={busy}>{busy ? "Saving…" : "Mark complete and activate customer"}</button>
+        <button className="btn accent block" disabled={busy}>{busy ? "Saving…" : "Mark complete and activate customer"}</button>
         <small>Completing assigns the devices, links the customer to the tower, creates their network account and switches the internet on if they've paid.</small>
       </form>
     </div>

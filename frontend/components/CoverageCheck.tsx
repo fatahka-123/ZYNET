@@ -33,7 +33,7 @@ export default function CoverageCheck({ onResult }: { onResult?: (c: Coverage, l
 
   return (
     <div className="stack">
-      <button className="btn gold" onClick={locate} disabled={busy}>Use my current location</button>
+      <button className="btn accent" onClick={locate} disabled={busy}>Use my current location</button>
       <details>
         <summary className="muted">Not at home? Enter the coordinates instead</summary>
         <div className="row" style={{ marginTop: "0.75rem" }}>

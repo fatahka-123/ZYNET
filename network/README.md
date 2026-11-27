@@ -20,7 +20,7 @@ Starlink ──ether1──► CCR2004 ──sfp-sfpplus1 (VLAN trunk)──► 
 3. In the admin dashboard, add a Site ("Core"), then copy its heartbeat token.
 4. Edit `mikrotik/zynet-ccr2004.rsc`: replace every `CHANGE_ME`.
 5. Set the token in `mikrotik/zynet-heartbeat.rsc` and upload it to Files. Reset the router (`no-defaults=yes`),
-   upload and `/import` the main file. Upload `hotspot/login.html` to the
+   upload and `/import` the main file. Upload `hotspot/login.html`, `status.html` and `alogin.html` to the
    router's `hotspot` folder.
 6. In the backend `.env`: `RADIUS_BACKEND=apps.network.radius.FreeRadiusSQLBackend`, `RADIUS_DB_*`,
    `RADIUS_NAS_HOST=10.255.0.1`, `RADIUS_NAS_SECRET=` the same secret.

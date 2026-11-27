@@ -29,7 +29,7 @@ export default function PlansGrid({ onPick, current }: { onPick?: (p: Plan) => v
             <span className="muted">{p.name}</span>
             <span className="stat">{p.download_mbps} <small style={{ fontSize: "1rem" }}>Mbps</small></span>
             <span>{ksh(p.price)} <small>/ {p.duration}</small></span>
-            <small>Upload {p.upload_mbps} Mbps, unlimited data</small>
+            <small>Unlimited data</small>
             {onPick ? (
               <button className="btn small" disabled={current === p.code} onClick={() => onPick(p)}>{current === p.code ? "Your plan" : "Choose"}</button>
             ) : (

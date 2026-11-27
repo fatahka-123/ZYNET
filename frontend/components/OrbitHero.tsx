@@ -4,8 +4,9 @@ export default function OrbitHero() {
     <svg viewBox="0 0 520 380" role="img" aria-label="A satellite travels its orbit down to a home, and the home's window lights up">
       <defs>
         <radialGradient id="planet" cx="35%" cy="35%" r="75%">
-          <stop offset="0" stopColor="var(--surface-2)" />
-          <stop offset="1" stopColor="var(--primary)" />
+          <stop offset="0" stopColor="#e6f8fd" />
+          <stop offset="0.45" stopColor="#3fc9ee" />
+          <stop offset="1" stopColor="#1a6fcf" />
         </radialGradient>
       </defs>
       <circle cx="250" cy="190" r="96" fill="url(#planet)" opacity="0.95" />
